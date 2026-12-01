@@ -159,7 +159,7 @@ async function renderProjectContent(projectId: string, container: HTMLElement) {
       .order('created_at'),
     supabase
       .from('project_files')
-      .select('id, name, storage_path, created_at')
+      .select('id, name, storage_path, update_id, mime_type, created_at')
       .eq('project_id', projectId)
       .order('created_at', { ascending: false }),
     supabase
@@ -238,19 +238,25 @@ async function renderProjectContent(projectId: string, container: HTMLElement) {
       element('time', 'text-sm text-subtle', dateLabel(update.created_at)),
     );
     item.append(element('p', 'mb-0 whitespace-pre-wrap leading-relaxed text-subtle', update.body));
+    const attachments = files.filter((file) => file.update_id === update.id);
+    if (attachments.length) {
+      const gallery = element('div', 'grid gap-3 md:grid-cols-2');
+      gallery.append(...(await Promise.all(attachments.map(renderProjectFile))));
+      item.append(gallery);
+    }
     updatesSection.append(item);
   }
   container.append(updatesSection);
 
   const filesSection = element('section', 'grid gap-3');
   filesSection.append(element('h3', 'heading mb-0 text-xl', 'Shared files'));
-  if (!files.length)
+  const sharedFiles = files.filter((file) => !file.update_id);
+  if (!sharedFiles.length)
     filesSection.append(element('p', 'mb-0 text-subtle', 'Files shared for your project will appear here.'));
-  for (const file of files) {
-    const download = element('button', 'btn btn-outline-neutral justify-between gap-3 px-4', file.name);
-    download.type = 'button';
-    download.addEventListener('click', () => void downloadFile(file.storage_path));
-    filesSection.append(download);
+  else {
+    const gallery = element('div', 'grid gap-3 md:grid-cols-2');
+    gallery.append(...(await Promise.all(sharedFiles.map(renderProjectFile))));
+    filesSection.append(gallery);
   }
   container.append(filesSection);
 
@@ -287,6 +293,57 @@ async function renderProjectContent(projectId: string, container: HTMLElement) {
   });
   commentsSection.append(commentForm);
   container.append(commentsSection);
+}
+
+async function renderProjectFile(file: { id: string; name: string; storage_path: string; mime_type: string | null }) {
+  const card = element('article', 'theme-surface grid gap-2 rounded-2xl border p-3');
+  const mimeType = file.mime_type ?? '';
+  if (mimeType.startsWith('image/') || mimeType.startsWith('video/')) {
+    if (!supabase) {
+      card.append(element('p', 'm-0 text-sm text-subtle', 'Supabase is not configured.'));
+      return card;
+    }
+    const { data, error } = await supabase.storage
+      .from('client-project-files')
+      .createSignedUrl(file.storage_path, 14400);
+    if (error) {
+      setStatus(`Could not load ${file.name}: ${error.message}`);
+      card.append(element('p', 'm-0 text-sm text-subtle', `Preview unavailable: ${file.name}`));
+      return card;
+    }
+    if (mimeType.startsWith('image/')) {
+      const image = document.createElement('img');
+      image.className = 'h-auto max-h-[34rem] w-full rounded-xl object-contain';
+      image.src = data.signedUrl;
+      image.alt = file.name;
+      image.loading = 'lazy';
+      card.append(image);
+    } else {
+      const video = document.createElement('video');
+      video.className = 'max-h-[34rem] w-full rounded-xl bg-black';
+      video.controls = true;
+      video.preload = 'metadata';
+      video.setAttribute('aria-label', file.name);
+      const source = document.createElement('source');
+      source.src = data.signedUrl;
+      source.type = mimeType;
+      video.append(source);
+      video.append('Your browser does not support embedded video.');
+      card.append(video);
+      const download = element('button', 'btn btn-outline-neutral justify-between gap-3 px-4', 'Download video');
+      download.type = 'button';
+      download.addEventListener('click', () => void downloadFile(file.storage_path));
+      card.append(download);
+    }
+    card.append(element('small', 'text-sm text-subtle', file.name));
+    return card;
+  }
+
+  const download = element('button', 'btn btn-outline-neutral justify-between gap-3 px-4', file.name);
+  download.type = 'button';
+  download.addEventListener('click', () => void downloadFile(file.storage_path));
+  card.append(download);
+  return card;
 }
 
 async function submitApproval(projectId: string, milestoneId: string, decision: 'approved' | 'changes_requested') {
@@ -332,7 +389,7 @@ async function downloadFile(path: string) {
   if (!supabase) return;
   const fileWindow = window.open('about:blank', '_blank');
   if (fileWindow) fileWindow.opener = null;
-  const { data, error } = await supabase.storage.from('client-project-files').createSignedUrl(path, 60);
+  const { data, error } = await supabase.storage.from('client-project-files').createSignedUrl(path, 3600);
   if (error) {
     fileWindow?.close();
     setStatus(`Could not prepare file download: ${error.message}`);

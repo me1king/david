@@ -14,7 +14,13 @@ import { contact, faqs } from '../data/site';
         <a href="#contact" class="btn btn-outline-neutral px-6">
           Send an enquiry
         </a>
-        <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" class="link-underline text-default">
+        <a
+          href={contact.whatsapp}
+          data-analytics-contact="whatsapp"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link-underline text-default"
+        >
           Book ASAP on WhatsApp
         </a>
       </div>

@@ -2,8 +2,10 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 
 type PortalProject = { id: string; title: string; client_id: string | null; preview_url: string | null };
 type PortalClient = { id: string; name: string; email: string | null };
+type UploadedMedia = { file: File; path: string };
 
 const supabase = isSupabaseConfigured ? getSupabaseClient() : null;
+const maxFileSize = 50 * 1024 * 1024;
 const projectSelect = document.querySelector<HTMLSelectElement>('[data-portal-project]');
 const feed = document.querySelector<HTMLElement>('[data-portal-feed]');
 const portalStatus = document.querySelector<HTMLElement>('[data-portal-admin-status]');
@@ -11,6 +13,41 @@ const accessStatus = document.querySelector<HTMLElement>('[data-access-admin-sta
 let projects: PortalProject[] = [];
 let currentProjectId = '';
 let accessClients: PortalClient[] = [];
+
+function projectFilePath(projectId: string, file: File) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return `${projectId}/${crypto.randomUUID()}-${safeName}`;
+}
+
+async function removeUploadedFiles(paths: string[]) {
+  if (!supabase || !paths.length) return null;
+  const { error } = await supabase.storage.from('client-project-files').remove(paths);
+  return error?.message ?? null;
+}
+
+async function uploadProjectFiles(
+  files: File[],
+  projectId: string,
+): Promise<{ uploaded: UploadedMedia[]; error: string | null }> {
+  if (!supabase) return { uploaded: [], error: 'Supabase is not configured.' };
+  const uploaded: UploadedMedia[] = [];
+  for (const [index, file] of files.entries()) {
+    setPortalStatus(`Uploading file ${index + 1} of ${files.length}…`);
+    const path = projectFilePath(projectId, file);
+    const { error } = await supabase.storage.from('client-project-files').upload(path, file, { upsert: false });
+    if (error) {
+      const cleanupError = await removeUploadedFiles(uploaded.map((item) => item.path));
+      return {
+        uploaded: [],
+        error: cleanupError
+          ? `Upload failed: ${error.message}. Cleanup also failed: ${cleanupError}.`
+          : `Upload failed: ${error.message}. Previously uploaded files were removed.`,
+      };
+    }
+    uploaded.push({ file, path });
+  }
+  return { uploaded, error: null };
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -379,20 +416,81 @@ document.querySelector<HTMLFormElement>('[data-update-form]')?.addEventListener(
   }
   const form = event.currentTarget as HTMLFormElement;
   const values = new FormData(form);
-  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-  button.disabled = true;
-  const { error } = await supabase.from('project_updates').insert({
-    project_id: currentProjectId,
-    title: String(values.get('title') ?? '').trim(),
-    body: String(values.get('body') ?? '').trim(),
-  });
-  button.disabled = false;
-  if (error) {
-    setPortalStatus(`Could not publish update: ${error.message}`);
+  const mediaInput = form.elements.namedItem('media') as HTMLInputElement;
+  const mediaFiles = Array.from(mediaInput.files ?? []);
+  if (mediaFiles.length > 10) {
+    setPortalStatus('Choose no more than 10 photos or videos for one update.');
     return;
   }
+  const invalidMedia = mediaFiles.find(
+    (file) =>
+      file.size <= 0 || file.size > maxFileSize || (!file.type.startsWith('image/') && !file.type.startsWith('video/')),
+  );
+  if (invalidMedia) {
+    setPortalStatus(`${invalidMedia.name} must be a non-empty image or video no larger than 50 MB.`);
+    return;
+  }
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  button.disabled = true;
+  const { uploaded, error: uploadError } = await uploadProjectFiles(mediaFiles, currentProjectId);
+  if (uploadError) {
+    button.disabled = false;
+    setPortalStatus(uploadError);
+    return;
+  }
+
+  setPortalStatus('Publishing progress update…');
+  const { data: update, error: updateError } = await supabase
+    .from('project_updates')
+    .insert({
+      project_id: currentProjectId,
+      title: String(values.get('title') ?? '').trim(),
+      body: String(values.get('body') ?? '').trim(),
+    })
+    .select('id')
+    .single();
+  if (updateError) {
+    const cleanupError = await removeUploadedFiles(uploaded.map((item) => item.path));
+    button.disabled = false;
+    setPortalStatus(
+      cleanupError
+        ? `Could not publish update: ${updateError.message}. Media cleanup failed: ${cleanupError}.`
+        : `Could not publish update: ${updateError.message}. Uploaded media was removed.`,
+    );
+    return;
+  }
+
+  if (uploaded.length) {
+    const { error: metadataError } = await supabase.from('project_files').insert(
+      uploaded.map(({ file, path }) => ({
+        project_id: currentProjectId,
+        update_id: update.id,
+        name: file.name,
+        storage_path: path,
+        mime_type: file.type,
+        file_size_bytes: file.size,
+      })),
+    );
+    if (metadataError) {
+      const { error: updateCleanupError } = await supabase.from('project_updates').delete().eq('id', update.id);
+      const mediaCleanupError = await removeUploadedFiles(uploaded.map((item) => item.path));
+      button.disabled = false;
+      setPortalStatus(
+        [
+          `Could not attach media: ${metadataError.message}.`,
+          updateCleanupError ? `Update cleanup failed: ${updateCleanupError.message}.` : '',
+          mediaCleanupError ? `Media cleanup failed: ${mediaCleanupError}.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      return;
+    }
+  }
+
+  button.disabled = false;
   form.reset();
-  setPortalStatus('Progress update published.');
+  setPortalStatus('Progress update published with its media.');
   await loadProjectActivity();
 });
 
@@ -441,25 +539,25 @@ document.querySelector<HTMLFormElement>('[data-file-form]')?.addEventListener('s
   const input = form.elements.namedItem('file') as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    setPortalStatus('Files must be 10 MB or smaller.');
+  if (file.size <= 0 || file.size > maxFileSize) {
+    setPortalStatus('Files must be non-empty and 50 MB or smaller.');
     return;
   }
-  const path = `${currentProjectId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   button.disabled = true;
-  const { error: uploadError } = await supabase.storage
-    .from('client-project-files')
-    .upload(path, file, { upsert: false });
-  if (uploadError) {
+  const { uploaded, error: uploadError } = await uploadProjectFiles([file], currentProjectId);
+  if (uploadError || !uploaded[0]) {
     button.disabled = false;
-    setPortalStatus(`Could not upload file: ${uploadError.message}`);
+    setPortalStatus(uploadError ?? 'Upload completed without returning a file path.');
     return;
   }
+  const path = uploaded[0].path;
   const { error: recordError } = await supabase.from('project_files').insert({
     project_id: currentProjectId,
     name: file.name,
     storage_path: path,
+    mime_type: file.type || null,
+    file_size_bytes: file.size,
   });
   button.disabled = false;
   if (recordError) {

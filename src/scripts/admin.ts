@@ -2,6 +2,14 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 
 type Resource = 'enquiries' | 'projects' | 'services' | 'clients' | 'payments';
 type AdminRecord = { id: string; [key: string]: unknown };
+type AnalyticsEvent = {
+  id: number;
+  event_type: 'page_view' | 'contact_click';
+  event_label: string | null;
+  page_path: string;
+  referrer_origin: string | null;
+  created_at: string;
+};
 type Field = {
   key: string;
   label: string;
@@ -151,6 +159,7 @@ const records: Record<Resource, AdminRecord[]> = {
 };
 let currentView = 'overview';
 let toastTimer = 0;
+let analyticsRequest = 0;
 const supabase = isSupabaseConfigured ? getSupabaseClient() : null;
 
 const $ = <T extends Element>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector);
@@ -234,6 +243,14 @@ function setView(view: string) {
       $('[data-list-caption]', panel)!.textContent = `${records[resource].length} saved`;
     }
     renderRecords(resource);
+  }
+  if (view === 'analytics') {
+    const panel = $('[data-panel="analytics"]');
+    if (panel) {
+      $('[data-panel-title]', panel)!.textContent = 'Analytics';
+      $('[data-panel-description]', panel)!.textContent =
+        'Understand visits, traffic sources, WhatsApp interest and project enquiries.';
+    }
   }
   if (view === 'analytics') renderAnalytics();
 }
@@ -428,59 +445,206 @@ function projectName(id: unknown) {
 }
 
 async function renderAnalytics() {
-  if (!supabase) return;
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const request = ++analyticsRequest;
+  const periodSelect = $('[data-analytics-period]') as HTMLSelectElement | null;
+  const selectedDays = [7, 30, 90].includes(Number(periodSelect?.value)) ? Number(periodSelect?.value) : 30;
+  if (!supabase) {
+    showAnalyticsUnavailable('Connect Supabase to start collecting and viewing analytics.');
+    return;
+  }
+
+  const dayMilliseconds = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const periodStart = new Date(now.getTime() - selectedDays * dayMilliseconds);
+  const sevenDayStart = new Date(now.getTime() - 7 * dayMilliseconds);
   const pageSize = 1000;
-  const counts = new Map<string, number>();
-  let total = 0;
+  const events: AnalyticsEvent[] = [];
   let offset = 0;
   while (true) {
     const { data, error } = await supabase
       .from('analytics_events')
-      .select('id, page_path')
-      .gte('created_at', since)
+      .select('id, event_type, event_label, page_path, referrer_origin, created_at')
+      .gte('created_at', periodStart.toISOString())
       .order('id', { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (error) {
-      showError(`Could not load analytics: ${error.message}`);
+      if (request === analyticsRequest) {
+        showError(`Could not load analytics: ${error.message}`);
+        showAnalyticsUnavailable('Analytics could not be loaded. Check the Supabase connection and migrations.');
+      }
       return;
     }
     const page = data ?? [];
-    total += page.length;
-    for (const event of page) counts.set(event.page_path, (counts.get(event.page_path) ?? 0) + 1);
+    events.push(...page);
     if (page.length < pageSize) break;
     offset += page.length;
   }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const totalElement = $('[data-page-views]');
-  if (totalElement) totalElement.textContent = total.toLocaleString('en-KE');
 
-  const overviewList = $('[data-top-pages]');
-  if (overviewList) {
-    overviewList.replaceChildren();
-    if (!sorted.length) overviewList.append(emptyMessage('No page views recorded during the last 7 days.'));
-    sorted.slice(0, 5).forEach(([path, count]) => overviewList.append(createPageRow(path, count)));
+  const { count: enquiryCount, error: enquiryError } = await supabase
+    .from('enquiries')
+    .select('id', { count: 'exact', head: true })
+    .gte('created_at', periodStart.toISOString());
+  if (request !== analyticsRequest) return;
+  if (enquiryError) {
+    showError(`Could not load enquiry conversion data: ${enquiryError.message}`);
+    showAnalyticsUnavailable('Enquiry conversion data could not be loaded. Check admin permissions and try again.');
+    return;
   }
 
-  const analyticsList = $('[data-analytics-list]');
-  if (analyticsList) {
-    analyticsList.replaceChildren();
-    if (!sorted.length) analyticsList.append(emptyMessage('No page views recorded during the last 7 days.'));
-    sorted.forEach(([path, count]) => analyticsList.append(createPageRow(path, count)));
+  const periodEnquiries = enquiryCount ?? 0;
+  const inPeriod = events.filter((event) => new Date(event.created_at) >= periodStart);
+  const pageViews = inPeriod.filter((event) => event.event_type === 'page_view');
+  const recentPageViews = events.filter(
+    (event) => event.event_type === 'page_view' && new Date(event.created_at) >= sevenDayStart,
+  );
+  const whatsappClicks = inPeriod.filter(
+    (event) => event.event_type === 'contact_click' && event.event_label === 'whatsapp',
+  ).length;
+
+  const overviewTotal = $('[data-page-views]');
+  if (overviewTotal) overviewTotal.textContent = recentPageViews.length.toLocaleString('en-KE');
+  renderAnalyticsRows(
+    $('[data-top-pages]'),
+    countBy(recentPageViews, (event) => event.page_path),
+    'No page views recorded during the last 7 days.',
+    'Page path',
+    'view',
+  );
+
+  const viewsElement = $('[data-analytics-page-views]');
+  const enquiriesElement = $('[data-analytics-enquiries]');
+  const rateElement = $('[data-analytics-rate]');
+  const clicksElement = $('[data-analytics-contact-clicks]');
+  if (viewsElement) viewsElement.textContent = pageViews.length.toLocaleString('en-KE');
+  if (enquiriesElement) enquiriesElement.textContent = periodEnquiries.toLocaleString('en-KE');
+  if (rateElement) {
+    rateElement.textContent = pageViews.length ? `${((periodEnquiries / pageViews.length) * 100).toFixed(1)}%` : '—';
   }
+  if (clicksElement) clicksElement.textContent = whatsappClicks.toLocaleString('en-KE');
+  renderAnalyticsTrend(recentPageViews);
+  renderAnalyticsRows(
+    $('[data-analytics-pages]'),
+    countBy(pageViews, (event) => event.page_path),
+    `No page views recorded during the last ${selectedDays} days.`,
+    'Page path',
+    'view',
+  );
+  renderAnalyticsRows(
+    $('[data-analytics-referrers]'),
+    countBy(pageViews, (event) => event.referrer_origin ?? 'Direct / no referrer'),
+    `No traffic sources recorded during the last ${selectedDays} days.`,
+    'Referrer origin',
+    'view',
+  );
+  const updated = $('[data-analytics-updated]');
+  if (updated)
+    updated.textContent = `Updated ${now.toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
-function createPageRow(path: string, count: number) {
+function showAnalyticsUnavailable(message: string) {
+  const overviewTotal = $('[data-page-views]');
+  if (overviewTotal) overviewTotal.textContent = '—';
+  for (const selector of [
+    '[data-top-pages]',
+    '[data-analytics-trend]',
+    '[data-analytics-pages]',
+    '[data-analytics-referrers]',
+  ]) {
+    const element = $(selector);
+    element?.replaceChildren(emptyMessage(message));
+  }
+  for (const selector of [
+    '[data-analytics-page-views]',
+    '[data-analytics-enquiries]',
+    '[data-analytics-rate]',
+    '[data-analytics-contact-clicks]',
+  ]) {
+    const element = $(selector);
+    if (element) element.textContent = '—';
+  }
+  const updated = $('[data-analytics-updated]');
+  if (updated) updated.textContent = '';
+}
+
+function countBy(events: AnalyticsEvent[], getKey: (event: AnalyticsEvent) => string) {
+  const counts = new Map<string, number>();
+  for (const event of events) {
+    const key = getKey(event);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function renderAnalyticsRows(
+  container: Element | null,
+  rows: Array<[string, number]>,
+  emptyText: string,
+  description: string,
+  unit: string,
+) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!rows.length) container.append(emptyMessage(emptyText));
+  rows.slice(0, 10).forEach(([label, count]) => container.append(createPageRow(label, count, description, unit)));
+}
+
+function renderAnalyticsTrend(events: AnalyticsEvent[]) {
+  const container = $('[data-analytics-trend]');
+  if (!container) return;
+  container.replaceChildren();
+  const counts = new Map<string, number>();
+  for (const event of events) {
+    const day = new Date(event.created_at).toISOString().slice(0, 10);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today.getTime() - (6 - index) * 24 * 60 * 60 * 1000);
+    return { date, key: date.toISOString().slice(0, 10), count: 0 };
+  });
+  for (const day of days) day.count = counts.get(day.key) ?? 0;
+  const maximum = Math.max(1, ...days.map((day) => day.count));
+  const chart = document.createElement('ol');
+  chart.className = 'admin-analytics-trend';
+  chart.setAttribute('aria-label', 'Daily page views for the last seven days');
+  for (const day of days) {
+    const item = document.createElement('li');
+    item.className = 'admin-analytics-day';
+    const count = document.createElement('span');
+    count.className = 'admin-analytics-day-count';
+    count.textContent = day.count.toLocaleString('en-KE');
+    const track = document.createElement('span');
+    track.className = 'admin-analytics-bar-track';
+    track.setAttribute('aria-hidden', 'true');
+    const bar = document.createElement('span');
+    bar.className = 'admin-analytics-bar';
+    bar.style.height = `${day.count ? Math.max(8, (day.count / maximum) * 100) : 2}%`;
+    track.append(bar);
+    const label = document.createElement('span');
+    label.textContent = new Intl.DateTimeFormat('en-KE', {
+      weekday: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(day.date);
+    item.append(count, track, label);
+    chart.append(item);
+  }
+  container.append(chart);
+}
+
+function createPageRow(path: string, count: number, description = 'Page path', unit = 'view') {
   const row = document.createElement('div');
   row.className = 'admin-page-row';
   const detail = document.createElement('div');
   const name = document.createElement('strong');
   name.textContent = path;
-  const description = document.createElement('small');
-  description.textContent = 'Page path';
-  detail.append(name, description);
+  const caption = document.createElement('small');
+  caption.textContent = description;
+  detail.append(name, caption);
   const total = document.createElement('span');
-  total.textContent = `${count} ${count === 1 ? 'view' : 'views'}`;
+  total.textContent = `${count.toLocaleString('en-KE')} ${unit}${count === 1 ? '' : 's'}`;
   row.append(detail, total);
   return row;
 }
@@ -742,6 +906,8 @@ $$<HTMLInputElement>('[data-search]').forEach((input) => {
 $('[data-record-form]')?.addEventListener('submit', (event) => void saveRecord(event as SubmitEvent));
 $('[data-dialog-close]')?.addEventListener('click', closeDialog);
 $('[data-dialog-cancel]')?.addEventListener('click', closeDialog);
+$('[data-analytics-period]')?.addEventListener('change', () => void renderAnalytics());
+$('[data-analytics-refresh]')?.addEventListener('click', () => void renderAnalytics());
 
 document.addEventListener('click', (event) => {
   const target = event.target;

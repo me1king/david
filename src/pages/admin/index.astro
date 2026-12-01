@@ -217,15 +217,82 @@ import { url } from '../../utils/url';
                   )}
                 </div>
                 {view === 'analytics' ? (
-                  <div class="admin-card">
-                    <div class="admin-card-heading">
-                      <div>
-                        <h2>Popular pages</h2>
-                        <p>Anonymous page views recorded on the public website</p>
-                      </div>
+                  <div class="admin-analytics">
+                    <div class="admin-analytics-controls">
+                      <label>
+                        Reporting period
+                        <select class="admin-status-select" data-analytics-period>
+                          <option value="7">Last 7 days</option>
+                          <option value="30" selected>
+                            Last 30 days
+                          </option>
+                          <option value="90">Last 90 days</option>
+                        </select>
+                      </label>
+                      <button class="admin-button admin-button-quiet" type="button" data-analytics-refresh>
+                        Refresh data
+                      </button>
+                      <p role="status" aria-live="polite" data-analytics-updated></p>
                     </div>
-                    <div data-analytics-list class="admin-top-pages">
-                      <p class="admin-empty">Loading analytics…</p>
+
+                    <div class="admin-stat-grid admin-analytics-stats">
+                      <article class="admin-stat-card">
+                        <span>Page views</span>
+                        <strong data-analytics-page-views>—</strong>
+                        <small>Public-site views in this period</small>
+                      </article>
+                      <article class="admin-stat-card">
+                        <span>Enquiries</span>
+                        <strong data-analytics-enquiries>—</strong>
+                        <small>Successfully saved project requests</small>
+                      </article>
+                      <article class="admin-stat-card">
+                        <span>Enquiry rate</span>
+                        <strong data-analytics-rate>—</strong>
+                        <small>Enquiries divided by page views</small>
+                      </article>
+                      <article class="admin-stat-card">
+                        <span>WhatsApp clicks</span>
+                        <strong data-analytics-contact-clicks>—</strong>
+                        <small>Clicks on tracked WhatsApp links</small>
+                      </article>
+                    </div>
+
+                    <article class="admin-card">
+                      <div class="admin-card-heading">
+                        <div>
+                          <h2>Daily traffic</h2>
+                          <p>Page views for the last seven days</p>
+                        </div>
+                      </div>
+                      <div data-analytics-trend>
+                        <p class="admin-empty">Loading analytics…</p>
+                      </div>
+                    </article>
+
+                    <div class="admin-overview-grid">
+                      <article class="admin-card">
+                        <div class="admin-card-heading">
+                          <div>
+                            <h2>Popular pages</h2>
+                            <p>Page views in the selected reporting period</p>
+                          </div>
+                        </div>
+                        <div data-analytics-pages class="admin-top-pages">
+                          <p class="admin-empty">Loading analytics…</p>
+                        </div>
+                      </article>
+                      <article class="admin-card">
+                        <div class="admin-card-heading">
+                          <div>
+                            <h2>Traffic sources</h2>
+                            <p>Referrer origins only; direct visits are grouped separately</p>
+                          </div>
+                        </div>
+                        <div data-analytics-referrers class="admin-top-pages">
+                          <p class="admin-empty">Loading analytics…</p>
+                        </div>
+                      </article>
                     </div>
                   </div>
                 ) : (
@@ -289,6 +356,13 @@ import { url } from '../../utils/url';
                     <label>
                       Update<textarea name="body" rows="4" minlength="2" maxlength="4000" required></textarea>
                     </label>
+                    <label>
+                      Photos or videos (optional)
+                      <input name="media" type="file" accept="image/*,video/*" multiple />
+                      <small class="admin-field-hint">
+                        Up to 10 files per update, 50 MB each. They appear in the client’s update.
+                      </small>
+                    </label>
                     <button class="admin-button admin-button-primary" type="submit">
                       Publish update
                     </button>
@@ -322,7 +396,7 @@ import { url } from '../../utils/url';
                   <div class="admin-card-heading">
                     <div>
                       <h2>Share a file</h2>
-                      <p>Private files are available only to you and this project’s client. Maximum 10 MB.</p>
+                      <p>Private files are available only to you and this project’s client. Maximum 50 MB.</p>
                     </div>
                   </div>
                   <form class="admin-form-stack" data-file-form>

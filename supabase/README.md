@@ -7,7 +7,7 @@ Never put a Supabase `service_role` key in a `PUBLIC_` variable or in browser co
 ## 1. Create the project and apply the schema
 
 1. Create a Supabase project.
-2. Open **SQL Editor** and run the migration files in order: first `migrations/202612010001_initial_dashboard.sql`, then each later migration (including `202612020001_service_price_ranges.sql`).
+2. Open **SQL Editor** and run the migration files in filename order: `202612010001_initial_dashboard.sql`, `202612020001_service_price_ranges.sql`, `202612030001_client_portal.sql`, `202612040001_project_media.sql`, and `202612050001_analytics_events.sql`.
 3. In **Project Settings → API**, copy the Project URL and publishable key (or legacy anon key).
 4. Copy `.env.example` to `.env` and set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`.
 
@@ -29,11 +29,11 @@ Only users with an `admin` row can read or change private records. Do not create
 
 ## Client portal setup
 
-After running the two existing migrations, also run `migrations/202612030001_client_portal.sql` in the SQL Editor. It creates the portal tables, private file bucket, access policies, and realtime configuration.
+The `202612030001_client_portal.sql` migration creates the portal tables, private file bucket, access policies, and realtime configuration. `202612040001_project_media.sql` enables media attached to progress updates and raises the private bucket's per-file limit to 50 MB. `202612050001_analytics_events.sql` enables anonymous WhatsApp click events for the analytics dashboard.
 
 The `/portal/` page supports account requests and sign-in. Enable email sign-ups in **Authentication → Settings** if clients should request accounts themselves, and add your site's `/portal/` URL to **Authentication → URL Configuration → Redirect URLs** so email confirmation returns clients to their workspace. New accounts remain pending and cannot see project information until an admin approves them from **Admin → Access requests** and links them to a client record. To invite a client yourself, create or invite their user in **Authentication → Users**, then approve and link their pending account in the admin panel.
 
-In **Admin → Client portal**, choose a project to publish progress updates, add milestones, share a preview URL, upload private files (10 MB maximum), and review client feedback. The preview URL is only shown inside the client's portal; password-protect the preview on its hosting provider if the preview itself must be restricted. Set a milestone to **Review** when it is ready for client approval. Clients can approve it or request changes. Project updates and discussion appear live while clients have the portal open.
+In **Admin → Client portal**, choose a project to publish progress updates with up to 10 photos/videos (50 MB each), add milestones, share a preview URL, upload private files (50 MB maximum), and review client feedback. Images and videos appear inline in the client's project timeline. The preview URL is only shown inside the client's portal; password-protect the preview on its hosting provider if the preview itself must be restricted. Set a milestone to **Review** when it is ready for client approval. Clients can approve it or request changes. Project updates and discussion appear live while clients have the portal open.
 
 After approving an account, assign each project to that same client in **Admin → Projects**; only assigned projects appear in the client's workspace.
 
@@ -42,7 +42,7 @@ After approving an account, assign each project to that same client in **Admin �
 - Website enquiries: name, optional business name, email and/or phone, requested service, optional budget, message, consent timestamp and enquiry status.
 - Clients, projects, service descriptions, editable KES fee ranges and billing periods.
 - Payment tracking records in KES, including amount, status, due date and reference.
-- Anonymous page-view counts, page paths and referrer origins. The tracker does not save IP addresses, cookies, full referrer URLs or query strings.
+- Anonymous page views, page paths, referrer origins, and WhatsApp link-click counts. The dashboard also compares successfully saved enquiries with page views; this is a directional enquiry rate, not a unique-visitor conversion rate. Tracking respects Do Not Track, excludes the admin and client portal, and does not create visitor IDs or cookies or save IP addresses, full referrer URLs, or query strings.
 
 Payment entries are records only; the dashboard does not charge cards or initiate M-Pesa transactions. Do not save card details, passwords, API secrets, KRA PINs or identity documents in notes. Add separate payment/KRA integrations only through their provider's secure, documented flow.
 
