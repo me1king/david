@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { services } from '../data/site';
+import { url } from '../utils/url';
 ---
 
 <section
@@ -39,7 +40,10 @@ import { services } from '../data/site';
           </span>
         </div>
         <h3 class="heading mt-4 mb-0 text-[1.5rem] leading-[1.4] lg:text-[1.375rem] xl:text-[1.75rem]">
-          <a href="#contact" class="text-default no-underline after:absolute after:inset-0 hover:text-default">
+          <a
+            href={url(`/services/${service.slug}/`)}
+            class="text-default no-underline after:absolute after:inset-0 hover:text-default"
+          >
             {service.title}
           </a>
         </h3>

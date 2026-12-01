@@ -5,6 +5,16 @@ if (form) {
   const status = form.querySelector<HTMLElement>('[data-enquiry-status]')!;
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const fallback = document.querySelector<HTMLElement>('[data-enquiry-fallback]');
+  const serviceSelect = form.querySelector<HTMLSelectElement>('[name="service"]');
+  const sourceServiceInput = form.querySelector<HTMLInputElement>('[name="source_service"]');
+  const requestedService = new URLSearchParams(window.location.search).get('service')?.trim().slice(0, 120);
+
+  if (requestedService) {
+    if (sourceServiceInput && !sourceServiceInput.value) sourceServiceInput.value = requestedService;
+    if (serviceSelect && [...serviceSelect.options].some((option) => option.value === requestedService)) {
+      serviceSelect.value = requestedService;
+    }
+  }
 
   if (isSupabaseConfigured) {
     form.removeAttribute('hidden');
@@ -46,6 +56,11 @@ if (form) {
         email: email || null,
         phone: phone || null,
         service: String(values.get('service') ?? '').trim() || null,
+        source_path: window.location.pathname.slice(0, 200),
+        source_service:
+          String(values.get('source_service') ?? '')
+            .trim()
+            .slice(0, 120) || null,
         budget: String(values.get('budget') ?? '').trim() || null,
         message: String(values.get('message') ?? '').trim(),
       });

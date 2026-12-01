@@ -1,4 +1,8 @@
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { services as serviceDefinitions } from '../data/site';
+import { url } from '../utils/url';
+
+const servicePaths = new Map(serviceDefinitions.map((service) => [service.title, service.slug]));
 
 if (isSupabaseConfigured) {
   const supabase = getSupabaseClient();
@@ -77,6 +81,13 @@ if (isSupabaseConfigured) {
           const description = document.createElement('p');
           description.className = 'mt-4 mb-0 text-base leading-[1.6] text-subtle';
           description.textContent = service.description;
+          const detailLink = document.createElement('a');
+          const serviceSlug = servicePaths.get(service.title);
+          detailLink.href = serviceSlug
+            ? url(`/services/${serviceSlug}/`)
+            : url(`/?service=${encodeURIComponent(service.title)}#contact`);
+          detailLink.className = 'mt-5 inline-flex w-fit font-semibold text-default underline-offset-4 hover:underline';
+          detailLink.textContent = serviceSlug ? 'See what I offer' : 'Discuss this service';
           const price = document.createElement('p');
           price.className = 'mt-auto mb-0 pt-7 text-sm font-semibold text-primary-text';
           const minimum = service.min_price_kes === null ? null : Number(service.min_price_kes);
@@ -90,7 +101,7 @@ if (isSupabaseConfigured) {
                 : maximum !== null
                   ? `Up to KES ${maximum.toLocaleString('en-KE')}${period}`
                   : 'Request a quote';
-          article.append(marker, title, description, price);
+          article.append(marker, title, description, detailLink, price);
           article.style.transitionDelay = `${index * 60}ms`;
           return article;
         }),

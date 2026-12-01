@@ -2,6 +2,9 @@
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
 import { contact, nav } from '../data/site';
+import { url } from '../utils/url';
+
+const navHref = (href: string) => (href.startsWith('#') ? url(`/${href}`) : href);
 ---
 
 <header
@@ -28,7 +31,7 @@ import { contact, nav } from '../data/site';
           <div class:list={['dropdown-menu mega-menu', { 'mega-menu-wide': item.children.length > 3 }]}>
             <div class:list={['grid gap-1', { 'grid-cols-2': item.children.length > 3 }]}>
               {item.children.map((child, i) => (
-                <a class="dropdown-item mega-item" href={child.href} style={`--i: ${i}`}>
+                <a class="dropdown-item mega-item" href={navHref(child.href)} style={`--i: ${i}`}>
                   <span class="mega-icon">
                     <Icon name={child.icon} size={20} />
                   </span>
@@ -43,7 +46,7 @@ import { contact, nav } from '../data/site';
             {item.promo && (
               <a
                 class="dropdown-item mega-item mega-promo panel-dark bg-[url(/images/bg-1.png)] bg-left"
-                href={item.promo.href}
+                href={navHref(item.promo.href)}
                 style={`--i: ${item.children.length}`}
               >
                 <span class="min-w-0 grow">
@@ -59,7 +62,7 @@ import { contact, nav } from '../data/site';
         </div>
       ) : (
         <a
-          href={item.href}
+          href={navHref(item.href)}
           class="py-2 text-base font-medium tracking-[-0.02em] text-default no-underline hover:text-subtle"
         >
           {item.label}
@@ -129,7 +132,7 @@ import { contact, nav } from '../data/site';
                   {item.children.map((child) => (
                     <li>
                       <a
-                        href={child.href}
+                        href={navHref(child.href)}
                         class="flex items-center gap-3 py-2 text-subtle no-underline hover:text-default"
                         data-bs-dismiss="offcanvas"
                       >
@@ -143,7 +146,7 @@ import { contact, nav } from '../data/site';
             </>
           ) : (
             <a
-              href={item.href}
+              href={navHref(item.href)}
               class="block py-4 text-lg font-medium text-default no-underline"
               data-bs-dismiss="offcanvas"
             >

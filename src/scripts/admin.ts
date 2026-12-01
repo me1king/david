@@ -10,6 +10,13 @@ type AnalyticsEvent = {
   referrer_origin: string | null;
   created_at: string;
 };
+type AnalyticsEnquiry = {
+  id: string;
+  source_path: string | null;
+  source_service: string | null;
+  service: string | null;
+  created_at: string;
+};
 type Field = {
   key: string;
   label: string;
@@ -303,7 +310,9 @@ function renderOverview() {
         const name = document.createElement('strong');
         name.textContent = display(record.name);
         const message = document.createElement('small');
-        message.textContent = display(record.service || record.business_name || record.message);
+        message.textContent = display(
+          record.source_service || record.service || record.business_name || record.message,
+        );
         detail.append(name, message);
         const status = document.createElement('span');
         status.className = 'admin-status';
@@ -371,6 +380,11 @@ function renderRecords(resource: Resource) {
       detailValues.push(
         String(record.business_name || 'Individual'),
         String(record.email || record.phone || ''),
+        record.source_service
+          ? `From ${String(record.source_service)}`
+          : record.source_path
+            ? `Page ${record.source_path}`
+            : 'Source not captured',
         formatDate(record.created_at),
       );
     } else if (resource === 'projects') {
@@ -480,18 +494,32 @@ async function renderAnalytics() {
     offset += page.length;
   }
 
-  const { count: enquiryCount, error: enquiryError } = await supabase
-    .from('enquiries')
-    .select('id', { count: 'exact', head: true })
-    .gte('created_at', periodStart.toISOString());
-  if (request !== analyticsRequest) return;
-  if (enquiryError) {
-    showError(`Could not load enquiry conversion data: ${enquiryError.message}`);
-    showAnalyticsUnavailable('Enquiry conversion data could not be loaded. Check admin permissions and try again.');
-    return;
+  const enquiries: AnalyticsEnquiry[] = [];
+  let enquiryOffset = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('enquiries')
+      .select('id, source_path, source_service, service, created_at')
+      .gte('created_at', periodStart.toISOString())
+      .order('id', { ascending: true })
+      .range(enquiryOffset, enquiryOffset + pageSize - 1);
+    if (error) {
+      if (request === analyticsRequest) {
+        showError(`Could not load enquiry conversion data: ${error.message}`);
+        showAnalyticsUnavailable(
+          'Enquiry conversion data could not be loaded. Check admin permissions and migrations.',
+        );
+      }
+      return;
+    }
+    const page = data ?? [];
+    enquiries.push(...page);
+    if (page.length < pageSize) break;
+    enquiryOffset += page.length;
   }
+  if (request !== analyticsRequest) return;
 
-  const periodEnquiries = enquiryCount ?? 0;
+  const periodEnquiries = enquiries.length;
   const inPeriod = events.filter((event) => new Date(event.created_at) >= periodStart);
   const pageViews = inPeriod.filter((event) => event.event_type === 'page_view');
   const recentPageViews = events.filter(
@@ -536,6 +564,18 @@ async function renderAnalytics() {
     'Referrer origin',
     'view',
   );
+  renderAnalyticsRows(
+    $('[data-analytics-leads]'),
+    countBy(
+      enquiries,
+      (enquiry) =>
+        enquiry.source_service ||
+        (enquiry.service ? `Selected interest: ${enquiry.service}` : 'Main site / source not tagged'),
+    ),
+    `No enquiries recorded during the last ${selectedDays} days.`,
+    'Offer landing page or selected service',
+    'lead',
+  );
   const updated = $('[data-analytics-updated]');
   if (updated)
     updated.textContent = `Updated ${now.toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })}`;
@@ -549,6 +589,7 @@ function showAnalyticsUnavailable(message: string) {
     '[data-analytics-trend]',
     '[data-analytics-pages]',
     '[data-analytics-referrers]',
+    '[data-analytics-leads]',
   ]) {
     const element = $(selector);
     element?.replaceChildren(emptyMessage(message));
@@ -566,7 +607,7 @@ function showAnalyticsUnavailable(message: string) {
   if (updated) updated.textContent = '';
 }
 
-function countBy(events: AnalyticsEvent[], getKey: (event: AnalyticsEvent) => string) {
+function countBy<T>(events: T[], getKey: (event: T) => string) {
   const counts = new Map<string, number>();
   for (const event of events) {
     const key = getKey(event);

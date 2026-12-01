@@ -1,7 +1,13 @@
 ---
 import Icon from './Icon.astro';
-import { contact } from '../data/site';
+import { contact, services } from '../data/site';
 import { url } from '../utils/url';
+
+interface Props {
+  servicePreset?: string;
+}
+
+const { servicePreset = '' } = Astro.props;
 ---
 
 <section id="contact" class="px-2 pt-2 sm:px-4 sm:pt-4">
@@ -85,18 +91,15 @@ import { url } from '../utils/url';
         What do you need?
         <select name="service" class="theme-field form-control min-h-12 rounded-xl px-4">
           <option value="">Choose a service (optional)</option>
-          <option>Landing pages</option>
-          <option>Business websites</option>
-          <option>Portfolio websites</option>
-          <option>CMS & blog websites</option>
-          <option>Booking websites</option>
-          <option>E-commerce with M-Pesa</option>
-          <option>Custom web apps</option>
-          <option>Monthly maintenance</option>
-          <option>Payments, KRA & analytics</option>
+          {services.map((service) => (
+            <option value={service.title} selected={service.title === servicePreset}>
+              {service.title}
+            </option>
+          ))}
           <option>Something else</option>
         </select>
       </label>
+      <input type="hidden" name="source_service" value={servicePreset} />
       <label class="grid gap-2 text-sm font-medium text-default sm:col-span-2">
         Budget range (optional)
         <select name="budget" class="theme-field form-control min-h-12 rounded-xl px-4">
