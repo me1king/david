@@ -479,6 +479,47 @@ import { url } from '../../utils/url';
               </div>
             </form>
           </dialog>
+          <dialog class="admin-dialog" data-project-media-dialog>
+            <div class="admin-dialog-card">
+              <div class="admin-dialog-heading">
+                <div>
+                  <span class="admin-eyebrow">COMPLETED PROJECT</span>
+                  <h2 data-project-media-title>Project gallery</h2>
+                </div>
+                <button
+                  type="button"
+                  class="admin-icon-button"
+                  aria-label="Close project gallery"
+                  data-project-media-close
+                >
+                  ×
+                </button>
+              </div>
+              <form class="admin-form-stack" data-project-media-form>
+                <label>
+                  Photos or videos
+                  <input
+                    name="media"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+                    multiple
+                    required
+                  />
+                  <small class="admin-field-hint">
+                    Choose up to 10 JPEG, PNG, WebP or GIF photos, or MP4/WebM videos, each no larger than 50 MB. Files
+                    are stored publicly; the site displays them only for completed projects marked public.
+                  </small>
+                </label>
+                <button class="admin-button admin-button-primary" type="submit">
+                  Upload media
+                </button>
+                <p class="admin-form-message" role="status" aria-live="polite" data-project-media-status></p>
+              </form>
+              <div class="admin-record-list" data-project-media-list>
+                <p class="admin-empty">Loading project media…</p>
+              </div>
+            </div>
+          </dialog>
           <div class="admin-toast" role="status" aria-live="polite" data-toast></div>
         </main>
       </div>

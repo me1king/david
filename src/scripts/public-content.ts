@@ -6,11 +6,15 @@ const servicePaths = new Map(serviceDefinitions.map((service) => [service.title,
 
 if (isSupabaseConfigured) {
   const supabase = getSupabaseClient();
-  const [projectResult, serviceResult] = await Promise.all([
+  const [projectResult, mediaResult, serviceResult] = await Promise.all([
     supabase
       .from('projects')
-      .select('title, summary, category, status, display_order')
+      .select('id, title, summary, category, status, display_order')
       .eq('public_visible', true)
+      .order('display_order'),
+    supabase
+      .from('website_project_media')
+      .select('project_id, storage_path, media_type, alt_text, display_order')
       .order('display_order'),
     supabase
       .from('services')
@@ -18,6 +22,19 @@ if (isSupabaseConfigured) {
       .eq('is_active', true)
       .order('display_order'),
   ]);
+
+  const mediaByProject = new Map<
+    string,
+    Array<{ storage_path: string; media_type: 'image' | 'video'; alt_text: string }>
+  >();
+  if (mediaResult.error) console.error('Could not load public project media:', mediaResult.error.message);
+  else {
+    for (const media of mediaResult.data ?? []) {
+      const items = mediaByProject.get(media.project_id) ?? [];
+      items.push(media);
+      mediaByProject.set(media.project_id, items);
+    }
+  }
 
   if (projectResult.error) console.error('Could not load public projects:', projectResult.error.message);
   else {
@@ -47,6 +64,33 @@ if (isSupabaseConfigured) {
 
           const content = document.createElement('div');
           content.className = 'p-6 sm:p-8';
+          const projectMedia = mediaByProject.get(project.id) ?? [];
+          if (projectMedia.length) {
+            const gallery = document.createElement('div');
+            gallery.className = 'mb-6 grid gap-3 sm:grid-cols-2';
+            for (const media of projectMedia) {
+              const mediaUrl = supabase.storage.from('website-project-gallery').getPublicUrl(media.storage_path)
+                .data.publicUrl;
+              if (media.media_type === 'video') {
+                const video = document.createElement('video');
+                video.src = mediaUrl;
+                video.controls = true;
+                video.preload = 'metadata';
+                video.playsInline = true;
+                video.setAttribute('aria-label', media.alt_text);
+                video.className = 'aspect-video w-full rounded-xl bg-black object-cover';
+                gallery.append(video);
+              } else {
+                const image = document.createElement('img');
+                image.src = mediaUrl;
+                image.alt = media.alt_text;
+                image.loading = 'lazy';
+                image.className = 'aspect-video w-full rounded-xl object-cover';
+                gallery.append(image);
+              }
+            }
+            content.append(gallery);
+          }
           const title = document.createElement('h3');
           title.className = 'heading mb-3 text-2xl text-default';
           title.textContent = project.title;

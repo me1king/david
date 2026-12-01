@@ -2,6 +2,15 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 
 type Resource = 'enquiries' | 'projects' | 'services' | 'clients' | 'payments';
 type AdminRecord = { id: string; [key: string]: unknown };
+type ProjectMedia = {
+  id: string;
+  project_id: string;
+  storage_path: string;
+  media_type: 'image' | 'video';
+  mime_type: string;
+  alt_text: string;
+  display_order: number;
+};
 type AnalyticsEvent = {
   id: number;
   event_type: 'page_view' | 'contact_click';
@@ -165,9 +174,21 @@ const records: Record<Resource, AdminRecord[]> = {
   payments: [],
 };
 let currentView = 'overview';
+let currentMediaProjectId = '';
+let currentProjectMedia: ProjectMedia[] = [];
 let toastTimer = 0;
 let analyticsRequest = 0;
 const supabase = isSupabaseConfigured ? getSupabaseClient() : null;
+const projectMediaBucket = 'website-project-gallery';
+const projectMediaLimit = 50 * 1024 * 1024;
+const supportedProjectMediaTypes = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'video/webm',
+]);
 
 const $ = <T extends Element>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector);
 const $$ = <T extends Element>(selector: string, root: ParentNode = document) =>
@@ -437,6 +458,15 @@ function renderRecords(resource: Resource) {
       }
       actions.append(status);
     }
+    if (resource === 'projects' && record.status === 'completed') {
+      const media = document.createElement('button');
+      media.type = 'button';
+      media.className = 'admin-icon-button';
+      media.textContent = 'Photos / videos';
+      media.setAttribute('aria-label', `Manage photos and videos for ${display(record.title)}`);
+      media.dataset.projectMediaId = record.id;
+      actions.append(media);
+    }
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'admin-icon-button';
@@ -453,6 +483,179 @@ function renderRecords(resource: Resource) {
     row.append(main, actions);
     list.append(row);
   }
+}
+
+function projectMediaPath(projectId: string, file: File) {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120) || 'media';
+  return `${projectId}/${crypto.randomUUID()}-${safeName}`;
+}
+
+function setProjectMediaStatus(message: string) {
+  const status = $('[data-project-media-status]');
+  if (status) status.textContent = message;
+}
+
+async function loadProjectMedia(projectId: string) {
+  const list = $('[data-project-media-list]');
+  if (!supabase || !list) return;
+  list.replaceChildren(emptyMessage('Loading project media…'));
+  const { data, error } = await supabase
+    .from('website_project_media')
+    .select('id, project_id, storage_path, media_type, mime_type, alt_text, display_order')
+    .eq('project_id', projectId)
+    .order('display_order')
+    .order('created_at');
+  if (projectId !== currentMediaProjectId) return;
+  if (error) {
+    list.replaceChildren(emptyMessage(`Could not load project media: ${error.message}`));
+    setProjectMediaStatus(`Could not load project media: ${error.message}`);
+    return;
+  }
+
+  currentProjectMedia = (data ?? []) as ProjectMedia[];
+  list.replaceChildren();
+  if (!currentProjectMedia.length) {
+    list.append(emptyMessage('No photos or videos added yet.'));
+    return;
+  }
+
+  for (const media of currentProjectMedia) {
+    const row = document.createElement('article');
+    row.className = 'admin-record';
+    const main = document.createElement('div');
+    main.className = 'admin-record-main';
+    const title = document.createElement('strong');
+    title.textContent = media.alt_text;
+    const details = document.createElement('small');
+    details.textContent = `${media.media_type === 'image' ? 'Photo' : 'Video'} · ${media.mime_type}`;
+    main.append(title, details);
+
+    const actions = document.createElement('div');
+    actions.className = 'admin-record-actions';
+    const open = document.createElement('a');
+    open.className = 'admin-icon-button';
+    open.textContent = 'Open';
+    open.target = '_blank';
+    open.rel = 'noopener noreferrer';
+    open.setAttribute('aria-label', `Open ${media.alt_text} in a new tab`);
+    open.href = supabase.storage.from(projectMediaBucket).getPublicUrl(media.storage_path).data.publicUrl;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'admin-icon-button';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete ${media.alt_text}`);
+    remove.dataset.projectMediaDelete = media.id;
+    actions.append(open, remove);
+    row.append(main, actions);
+    list.append(row);
+  }
+}
+
+async function openProjectMedia(projectId: string) {
+  const project = records.projects.find((item) => item.id === projectId);
+  const dialog = $<HTMLDialogElement>('[data-project-media-dialog]');
+  const form = $<HTMLFormElement>('[data-project-media-form]');
+  if (!project || project.status !== 'completed' || !dialog || !form) return;
+  currentMediaProjectId = projectId;
+  currentProjectMedia = [];
+  form.reset();
+  setProjectMediaStatus('');
+  $('[data-project-media-title]')!.textContent = `Photos & videos — ${display(project.title)}`;
+  dialog.showModal();
+  await loadProjectMedia(projectId);
+}
+
+async function uploadProjectMedia(event: SubmitEvent) {
+  event.preventDefault();
+  const form = event.currentTarget as HTMLFormElement;
+  const input = form.elements.namedItem('media') as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  const project = records.projects.find((item) => item.id === currentMediaProjectId);
+  const submit = $<HTMLButtonElement>('button[type="submit"]', form);
+  if (!supabase || !project || project.status !== 'completed' || !submit) {
+    setProjectMediaStatus('Choose a completed project first.');
+    return;
+  }
+  if (!files.length || files.length > 10) {
+    setProjectMediaStatus('Choose between 1 and 10 photos or videos.');
+    return;
+  }
+  const invalidFile = files.find(
+    (file) => !supportedProjectMediaTypes.has(file.type) || file.size <= 0 || file.size > projectMediaLimit,
+  );
+  if (invalidFile) {
+    setProjectMediaStatus(`${invalidFile.name} must be a JPEG, PNG, WebP, GIF, MP4 or WebM file no larger than 50 MB.`);
+    return;
+  }
+
+  submit.disabled = true;
+  const uploadedPaths: string[] = [];
+  const mediaRows: Omit<ProjectMedia, 'id'>[] = [];
+  for (const [index, file] of files.entries()) {
+    setProjectMediaStatus(`Uploading ${index + 1} of ${files.length}…`);
+    const path = projectMediaPath(currentMediaProjectId, file);
+    const { error } = await supabase.storage.from(projectMediaBucket).upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (error) {
+      const { error: cleanupError } = await supabase.storage.from(projectMediaBucket).remove(uploadedPaths);
+      submit.disabled = false;
+      setProjectMediaStatus(
+        cleanupError
+          ? `Upload failed: ${error.message}. Cleanup also failed: ${cleanupError.message}.`
+          : `Upload failed: ${error.message}. Previously uploaded files were removed.`,
+      );
+      return;
+    }
+    uploadedPaths.push(path);
+    mediaRows.push({
+      project_id: currentMediaProjectId,
+      storage_path: path,
+      media_type: file.type.startsWith('image/') ? 'image' : 'video',
+      mime_type: file.type,
+      alt_text: `${String(project.title)} — ${file.name}`.slice(0, 300),
+      display_order: currentProjectMedia.length + index,
+    });
+  }
+
+  const { error } = await supabase.from('website_project_media').insert(mediaRows);
+  if (error) {
+    const { error: cleanupError } = await supabase.storage.from(projectMediaBucket).remove(uploadedPaths);
+    submit.disabled = false;
+    setProjectMediaStatus(
+      cleanupError
+        ? `Media uploaded but could not be saved: ${error.message}. Cleanup also failed: ${cleanupError.message}.`
+        : `Could not save media: ${error.message}. Uploaded files were removed.`,
+    );
+    return;
+  }
+
+  submit.disabled = false;
+  form.reset();
+  setProjectMediaStatus(`${files.length} ${files.length === 1 ? 'file' : 'files'} added to the project gallery.`);
+  await loadProjectMedia(currentMediaProjectId);
+}
+
+async function deleteProjectMedia(id: string) {
+  const media = currentProjectMedia.find((item) => item.id === id);
+  if (!supabase || !media || !window.confirm(`Delete "${media.alt_text}" from this project?`)) return;
+  const { error: storageError } = await supabase.storage.from(projectMediaBucket).remove([media.storage_path]);
+  if (storageError) {
+    setProjectMediaStatus(`Could not delete the media file: ${storageError.message}`);
+    return;
+  }
+  const { error } = await supabase
+    .from('website_project_media')
+    .delete()
+    .eq('id', media.id)
+    .eq('project_id', currentMediaProjectId);
+  if (error) {
+    setProjectMediaStatus(`File removed, but its gallery record could not be deleted: ${error.message}`);
+    return;
+  }
+  setProjectMediaStatus('Media deleted.');
+  await loadProjectMedia(currentMediaProjectId);
 }
 
 function clientName(id: unknown) {
@@ -956,16 +1159,26 @@ $$<HTMLInputElement>('[data-search]').forEach((input) => {
 $('[data-record-form]')?.addEventListener('submit', (event) => void saveRecord(event as SubmitEvent));
 $('[data-dialog-close]')?.addEventListener('click', closeDialog);
 $('[data-dialog-cancel]')?.addEventListener('click', closeDialog);
+$('[data-project-media-form]')?.addEventListener('submit', (event) => void uploadProjectMedia(event as SubmitEvent));
+$('[data-project-media-close]')?.addEventListener('click', () => {
+  $<HTMLDialogElement>('[data-project-media-dialog]')?.close();
+});
 $('[data-analytics-period]')?.addEventListener('change', () => void renderAnalytics());
 $('[data-analytics-refresh]')?.addEventListener('click', () => void renderAnalytics());
 
 document.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
+  const projectMedia = target.closest<HTMLButtonElement>('[data-project-media-id]');
+  const deleteProjectMediaButton = target.closest<HTMLButtonElement>('[data-project-media-delete]');
   const edit = target.closest<HTMLButtonElement>('[data-edit-id]');
   const remove = target.closest<HTMLButtonElement>('[data-delete-id]');
   const resource = currentView as Resource;
-  if (edit && resource in resourceMeta) {
+  if (projectMedia?.dataset.projectMediaId) {
+    void openProjectMedia(projectMedia.dataset.projectMediaId);
+  } else if (deleteProjectMediaButton?.dataset.projectMediaDelete) {
+    void deleteProjectMedia(deleteProjectMediaButton.dataset.projectMediaDelete);
+  } else if (edit && resource in resourceMeta) {
     const record = records[resource].find((item) => item.id === edit.dataset.editId);
     if (record) openDialog(resource, record);
   } else if (remove && resource in resourceMeta && remove.dataset.deleteId) {
