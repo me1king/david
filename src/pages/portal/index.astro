@@ -1,0 +1,120 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import { url } from '../../utils/url';
+---
+
+<Layout
+  title="Client portal — David Maganga"
+  description="Follow your project progress, review milestones, and share feedback."
+>
+  <section
+    class="mx-auto max-w-(--container-page) px-5 py-12 md:px-10 lg:py-20 xl:px-20"
+    data-admin-url={url('/admin/')}
+    data-portal-url={url('/portal/')}
+  >
+    <div class="mx-auto max-w-3xl">
+      <p class="mb-3 text-sm font-semibold tracking-[0.12em] text-primary-text uppercase">Client workspace</p>
+      <h1 class="display mb-4 text-4xl sm:text-5xl">Your project, in progress.</h1>
+      <p class="mb-8 max-w-2xl text-lg leading-[1.7] text-subtle">
+        Follow milestones, see progress updates, preview your project, and share feedback from one private workspace.
+      </p>
+
+      <div class="theme-panel rounded-3xl border p-6 sm:p-9" data-portal-auth>
+        <div class="grid gap-8 md:grid-cols-2">
+          <form class="grid content-start gap-4" data-sign-in>
+            <h2 class="heading mb-0 text-2xl">Sign in</h2>
+            <label class="grid gap-2 text-sm font-medium">
+              Email
+              <input
+                class="theme-field form-control min-h-12 rounded-xl px-4"
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+              />
+            </label>
+            <label class="grid gap-2 text-sm font-medium">
+              Password
+              <input
+                class="theme-field form-control min-h-12 rounded-xl px-4"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                minlength="8"
+                required
+              />
+            </label>
+            <button class="btn btn-primary justify-between px-5 text-ink" type="submit">
+              Sign in <Icon name="arrow-right" size={18} />
+            </button>
+          </form>
+
+          <form class="grid content-start gap-4" data-sign-up>
+            <h2 class="heading mb-0 text-2xl">Create an account</h2>
+            <label class="grid gap-2 text-sm font-medium">
+              Your name
+              <input
+                class="theme-field form-control min-h-12 rounded-xl px-4"
+                name="full_name"
+                autocomplete="name"
+                maxlength="120"
+                required
+              />
+            </label>
+            <label class="grid gap-2 text-sm font-medium">
+              Email
+              <input
+                class="theme-field form-control min-h-12 rounded-xl px-4"
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+              />
+            </label>
+            <label class="grid gap-2 text-sm font-medium">
+              Create a password
+              <input
+                class="theme-field form-control min-h-12 rounded-xl px-4"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+              />
+            </label>
+            <button class="btn btn-outline-neutral justify-between px-5" type="submit">
+              Request an account <Icon name="arrow-right" size={18} />
+            </button>
+            <p class="m-0 text-sm leading-relaxed text-subtle">
+              New accounts are reviewed before any project information is shared.
+            </p>
+          </form>
+        </div>
+        <p class="mt-6 mb-0 text-sm text-subtle" role="status" aria-live="polite" data-portal-status></p>
+      </div>
+
+      <section class="mt-8 grid gap-5" data-client-dashboard hidden>
+        <header class="theme-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
+          <div>
+            <h2 class="heading mb-1 text-xl" data-client-heading>
+              Your workspace
+            </h2>
+            <p class="m-0 text-sm text-subtle" data-client-email></p>
+          </div>
+          <button type="button" class="btn btn-outline-neutral px-4" data-client-sign-out>
+            Sign out
+          </button>
+        </header>
+        <p class="theme-surface rounded-2xl border p-5 text-subtle" data-client-empty hidden>
+          Your account is approved, but no project is linked yet. David will connect your project here.
+        </p>
+        <div class="grid gap-6" data-projects></div>
+      </section>
+    </div>
+  </section>
+
+  <script>
+    import '../../scripts/client-portal';
+  </script>
+</Layout>

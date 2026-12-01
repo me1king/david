@@ -1,0 +1,38 @@
+---
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import { contact, footer, site } from '../data/site';
+---
+
+<footer class="mx-auto max-w-(--container-page) px-5 pt-16 pb-8 md:px-10 lg:pt-20 xl:px-20">
+  <div class="grid gap-12 border-b border-subtle pb-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
+    <div>
+      <Logo size="lg" />
+      <p class="mt-5 mb-0 max-w-[28rem] text-[0.9375rem] leading-[1.8] text-subtle">{footer.about}</p>
+      <p class="mt-4 mb-0 text-sm font-medium text-default">{contact.location}</p>
+    </div>
+    <div class="flex flex-col gap-5 lg:items-end">
+      <a href="#contact" class="btn btn-primary w-[14rem] justify-between px-6 text-ink">
+        Send an enquiry <Icon name="arrow-right" size={20} />
+      </a>
+      <div class="flex flex-wrap gap-x-6 gap-y-3 text-sm text-subtle">
+        <a href={contact.github} target="_blank" rel="noopener noreferrer" class="hover:text-default">
+          GitHub
+        </a>
+        <a href={contact.linkedin} target="_blank" rel="noopener noreferrer" class="hover:text-default">
+          LinkedIn
+        </a>
+        <span>Email: {contact.email}</span>
+        <span>Phone: {contact.phone}</span>
+      </div>
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm text-subtle">
+    <p class="mb-0">
+      &copy; {new Date().getFullYear()} {site.name}. All rights reserved.
+    </p>
+    <a href="#top" class="text-subtle no-underline hover:text-default">
+      Back to top ↑
+    </a>
+  </div>
+</footer>

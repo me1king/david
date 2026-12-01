@@ -1,0 +1,100 @@
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+
+if (isSupabaseConfigured) {
+  const supabase = getSupabaseClient();
+  const [projectResult, serviceResult] = await Promise.all([
+    supabase
+      .from('projects')
+      .select('title, summary, category, status, display_order')
+      .eq('public_visible', true)
+      .order('display_order'),
+    supabase
+      .from('services')
+      .select('title, description, min_price_kes, max_price_kes, billing_period, display_order')
+      .eq('is_active', true)
+      .order('display_order'),
+  ]);
+
+  if (projectResult.error) console.error('Could not load public projects:', projectResult.error.message);
+  else {
+    const list = document.querySelector<HTMLElement>('[data-public-projects]');
+    if (list) {
+      list.replaceChildren(
+        ...(projectResult.data ?? []).map((project, index) => {
+          const item = document.createElement('li');
+          item.className = 'w-[min(26rem,82vw)] shrink-0 snap-start';
+          item.dataset.category = project.category;
+
+          const card = document.createElement('article');
+          card.className = 'theme-surface h-full overflow-hidden rounded-3xl border';
+          const artwork = document.createElement('div');
+          artwork.className =
+            'relative flex min-h-[13.5rem] items-end overflow-hidden bg-[radial-gradient(circle_at_75%_30%,rgb(182_255_92/0.25),transparent_36%),linear-gradient(140deg,#1d2530,#101319_70%)] p-6 sm:min-h-[15rem] sm:p-8';
+          const number = document.createElement('span');
+          number.className =
+            'absolute -top-8 -right-4 select-none text-[10rem] leading-none font-bold tracking-[-0.12em] text-white/[0.04]';
+          number.setAttribute('aria-hidden', 'true');
+          number.textContent = String(index + 1).padStart(2, '0');
+          const tag = document.createElement('span');
+          tag.className =
+            'relative rounded-full border border-white/20 bg-black/20 px-4 py-2 text-sm font-medium text-white/80';
+          tag.textContent = project.status === 'in_progress' ? 'In progress' : project.category;
+          artwork.append(number, tag);
+
+          const content = document.createElement('div');
+          content.className = 'p-6 sm:p-8';
+          const title = document.createElement('h3');
+          title.className = 'heading mb-3 text-2xl text-default';
+          title.textContent = project.title;
+          const summary = document.createElement('p');
+          summary.className = 'mb-0 leading-[1.7] text-subtle';
+          summary.textContent = project.summary;
+          content.append(title, summary);
+          card.append(artwork, content);
+          item.append(card);
+          return item;
+        }),
+      );
+      document.dispatchEvent(new CustomEvent('site-content-updated'));
+    }
+  }
+
+  if (serviceResult.error) console.error('Could not load public services:', serviceResult.error.message);
+  else {
+    const grid = document.querySelector<HTMLElement>('[data-public-services]');
+    if (grid) {
+      grid.replaceChildren(
+        ...(serviceResult.data ?? []).map((service, index) => {
+          const article = document.createElement('article');
+          article.className = 'theme-surface flex flex-col rounded-3xl border p-6 sm:p-8 lg:p-6 xl:p-8';
+          const marker = document.createElement('div');
+          marker.className = 'size-3.5 rounded-full bg-primary';
+          marker.setAttribute('aria-hidden', 'true');
+          const title = document.createElement('h3');
+          title.className =
+            'heading mt-4 mb-0 text-[1.5rem] leading-[1.4] text-default lg:text-[1.375rem] xl:text-[1.75rem]';
+          title.textContent = service.title;
+          const description = document.createElement('p');
+          description.className = 'mt-4 mb-0 text-base leading-[1.6] text-subtle';
+          description.textContent = service.description;
+          const price = document.createElement('p');
+          price.className = 'mt-auto mb-0 pt-7 text-sm font-semibold text-primary-text';
+          const minimum = service.min_price_kes === null ? null : Number(service.min_price_kes);
+          const maximum = service.max_price_kes === null ? null : Number(service.max_price_kes);
+          const period = service.billing_period === 'monthly' ? ' / month' : '';
+          price.textContent =
+            minimum !== null && maximum !== null
+              ? `KES ${minimum.toLocaleString('en-KE')}–${maximum.toLocaleString('en-KE')}${period}`
+              : minimum !== null
+                ? `From KES ${minimum.toLocaleString('en-KE')}${period}`
+                : maximum !== null
+                  ? `Up to KES ${maximum.toLocaleString('en-KE')}${period}`
+                  : 'Request a quote';
+          article.append(marker, title, description, price);
+          article.style.transitionDelay = `${index * 60}ms`;
+          return article;
+        }),
+      );
+    }
+  }
+}

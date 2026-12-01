@@ -1,0 +1,49 @@
+---
+import Icon from './Icon.astro';
+---
+
+<section id="about" class="mx-auto max-w-(--container-page) px-5 pt-10 pb-20 md:px-10 lg:pt-16 xl:px-20">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_34rem] lg:items-end" data-reveal>
+    <div>
+      <p class="mb-4 text-sm font-semibold tracking-[0.12em] text-primary-text uppercase">A little about me</p>
+      <h2 class="heading mb-0 max-w-[43rem] text-[clamp(2.25rem,1.5rem+2vw,3.5rem)] leading-[1.14]">
+        Good websites do more than look good. They make work easier.
+      </h2>
+    </div>
+    <p class="mb-0 text-base leading-[1.9] text-subtle">
+      I’m David, a web developer based in Nairobi. I build practical websites and digital products for people with
+      something real to offer—whether that means getting more enquiries, taking bookings, selling online or bringing a
+      new idea to life.
+    </p>
+  </div>
+
+  <div class="mt-10 grid gap-4 md:grid-cols-3" data-reveal>
+    <article class="theme-surface rounded-3xl border p-7 sm:p-8">
+      <span class="grid size-12 place-items-center rounded-2xl bg-primary text-ink">
+        <Icon name="route" size={23} />
+      </span>
+      <h3 class="heading mt-6 mb-3 text-2xl">Start with the goal</h3>
+      <p class="mb-0 leading-[1.75] text-subtle">
+        We get clear on who the site is for, what it needs to do and what a good result looks like.
+      </p>
+    </article>
+    <article class="theme-surface rounded-3xl border p-7 sm:p-8">
+      <span class="grid size-12 place-items-center rounded-2xl bg-primary text-ink">
+        <Icon name="layout-template" size={23} />
+      </span>
+      <h3 class="heading mt-6 mb-3 text-2xl">Build for real use</h3>
+      <p class="mb-0 leading-[1.75] text-subtle">
+        A responsive experience, clear content and the features your customers need—without extra clutter.
+      </p>
+    </article>
+    <article class="theme-surface rounded-3xl border p-7 sm:p-8">
+      <span class="grid size-12 place-items-center rounded-2xl bg-primary text-ink">
+        <Icon name="chart-no-axes-combined" size={23} />
+      </span>
+      <h3 class="heading mt-6 mb-3 text-2xl">Keep improving</h3>
+      <p class="mb-0 leading-[1.75] text-subtle">
+        Add payments, KRA-related integrations and analytics where they make sense, then keep the site supported.
+      </p>
+    </article>
+  </div>
+</section>

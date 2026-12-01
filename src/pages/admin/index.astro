@@ -1,0 +1,408 @@
+---
+import '../../styles/admin.css';
+import '../../styles/global.css';
+import Icon from '../../components/Icon.astro';
+import Logo from '../../components/Logo.astro';
+import { url } from '../../utils/url';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f8f6" />
+    <title>Admin dashboard — David Maganga</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      document.documentElement.classList.toggle('dark', localStorage.getItem('david-site-theme') === 'dark');
+    </script>
+  </head>
+  <body class="admin-body">
+    <div class="admin-layout">
+      <aside class="admin-sidebar">
+        <div class="admin-brand">
+          <Logo />
+          <span class="admin-workspace-label">WORKSPACE</span>
+        </div>
+        <nav class="admin-nav" aria-label="Dashboard" data-admin-nav hidden>
+          <p class="admin-nav-heading">WORKSPACE</p>
+          <button type="button" class="admin-nav-link is-active" data-view="overview">
+            <Icon name="layout-template" size={18} /> Overview
+          </button>
+          <button type="button" class="admin-nav-link" data-view="enquiries">
+            <Icon name="envelope" size={18} /> Enquiries{' '}
+            <span class="admin-nav-count" data-new-enquiry-count>
+              0
+            </span>
+          </button>
+          <button type="button" class="admin-nav-link" data-view="projects">
+            <Icon name="layout-template" size={18} /> Projects
+          </button>
+          <button type="button" class="admin-nav-link" data-view="portal">
+            <Icon name="chart-no-axes-combined" size={18} /> Client portal
+          </button>
+          <button type="button" class="admin-nav-link" data-view="access">
+            <Icon name="users" size={18} /> Access requests
+            <span class="admin-nav-count" data-pending-access-count>
+              0
+            </span>
+          </button>
+          <button type="button" class="admin-nav-link" data-view="services">
+            <Icon name="pen-line" size={18} /> Services
+          </button>
+          <button type="button" class="admin-nav-link" data-view="clients">
+            <Icon name="users" size={18} /> Clients
+          </button>
+          <button type="button" class="admin-nav-link" data-view="payments">
+            <Icon name="plus" size={18} /> Payments
+          </button>
+          <button type="button" class="admin-nav-link" data-view="analytics">
+            <Icon name="chart-no-axes-combined" size={18} /> Analytics
+          </button>
+        </nav>
+        <div class="admin-sidebar-bottom" data-admin-nav hidden>
+          <a href={url()} class="admin-back-link">
+            <Icon name="arrow-left" size={17} /> View public website
+          </a>
+          <p>Private workspace · Nairobi, Kenya</p>
+        </div>
+      </aside>
+
+      <div class="admin-main">
+        <header class="admin-topbar">
+          <div class="admin-mobile-brand">
+            <Logo />
+          </div>
+          <div class="admin-topbar-spacer"></div>
+          <span class="admin-secure-label">
+            <span></span> Private dashboard
+          </span>
+          <button type="button" class="admin-button admin-button-quiet" data-theme-toggle="admin">
+            <span data-theme-label>Dark mode</span>
+          </button>
+          <button type="button" class="admin-button admin-button-quiet" data-sign-out hidden>
+            Sign out
+          </button>
+        </header>
+
+        <main class="admin-content">
+          <div class="admin-alert admin-alert-warning" data-config-notice>
+            <strong>Connect your database to activate the dashboard.</strong>
+            <span>
+              Add the Supabase URL and publishable/anon key to your environment, then run the SQL migration. Setup steps
+              are in <code>supabase/README.md</code>.
+            </span>
+          </div>
+          <div class="admin-alert admin-alert-error" role="alert" data-admin-error hidden></div>
+
+          <section class="admin-login" data-login>
+            <div class="admin-login-card">
+              <span class="admin-eyebrow">DAVID MAGANGA · ADMIN</span>
+              <h1>Welcome back.</h1>
+              <p>Sign in with the admin account configured in Supabase.</p>
+              <form class="admin-form-stack" data-login-form>
+                <label>
+                  Email address
+                  <input name="email" type="email" autocomplete="username" required />
+                </label>
+                <label>
+                  Password
+                  <input name="password" type="password" autocomplete="current-password" required />
+                </label>
+                <button class="admin-button admin-button-primary" type="submit">
+                  Sign in <Icon name="arrow-right" size={18} />
+                </button>
+                <p class="admin-form-message" role="status" aria-live="polite" data-login-status></p>
+              </form>
+              <p class="admin-login-footnote">Access is restricted to users explicitly added as an admin.</p>
+            </div>
+          </section>
+
+          <section data-dashboard hidden>
+            <section class="admin-panel" data-panel="overview">
+              <div class="admin-page-heading">
+                <div>
+                  <span class="admin-eyebrow">YOUR BUSINESS AT A GLANCE</span>
+                  <h1>Overview</h1>
+                  <p>Enquiries, work and payments in one place.</p>
+                </div>
+                <button class="admin-button admin-button-primary" type="button" data-quick-enquiry>
+                  Review enquiries <Icon name="arrow-right" size={18} />
+                </button>
+              </div>
+              <div class="admin-stat-grid">
+                <article class="admin-stat-card">
+                  <span>New enquiries</span>
+                  <strong data-stat="enquiries">—</strong>
+                  <small>Waiting for your reply</small>
+                </article>
+                <article class="admin-stat-card">
+                  <span>Active projects</span>
+                  <strong data-stat="projects">—</strong>
+                  <small>Currently in progress</small>
+                </article>
+                <article class="admin-stat-card">
+                  <span>Clients</span>
+                  <strong data-stat="clients">—</strong>
+                  <small>Saved contacts</small>
+                </article>
+                <article class="admin-stat-card">
+                  <span>Outstanding payments</span>
+                  <strong data-stat="payments">—</strong>
+                  <small>Pending or overdue · KES</small>
+                </article>
+              </div>
+              <div class="admin-overview-grid">
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Latest enquiries</h2>
+                      <p>New messages from the website</p>
+                    </div>
+                    <button class="admin-text-button" type="button" data-go="enquiries">
+                      View all
+                    </button>
+                  </div>
+                  <div data-recent-enquiries class="admin-recent-list">
+                    <p class="admin-empty">Loading enquiries…</p>
+                  </div>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Website activity</h2>
+                      <p>Anonymous page views · last 7 days</p>
+                    </div>
+                    <button class="admin-text-button" type="button" data-go="analytics">
+                      Details
+                    </button>
+                  </div>
+                  <div class="admin-activity-total">
+                    <strong data-page-views>—</strong>
+                    <span>page views</span>
+                  </div>
+                  <div data-top-pages class="admin-top-pages">
+                    <p class="admin-empty">Loading analytics…</p>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            {['enquiries', 'projects', 'services', 'clients', 'payments', 'analytics'].map((view) => (
+              <section class="admin-panel" data-panel={view} hidden>
+                <div class="admin-page-heading">
+                  <div>
+                    <span class="admin-eyebrow">DAVID MAGANGA · WORKSPACE</span>
+                    <h1 data-panel-title></h1>
+                    <p data-panel-description></p>
+                  </div>
+                  {view !== 'analytics' && (
+                    <button class="admin-button admin-button-primary" type="button" data-create>
+                      + Add{' '}
+                      {view === 'enquiries'
+                        ? 'enquiry'
+                        : view === 'clients'
+                          ? 'client'
+                          : view === 'payments'
+                            ? 'payment'
+                            : view.slice(0, -1)}
+                    </button>
+                  )}
+                </div>
+                {view === 'analytics' ? (
+                  <div class="admin-card">
+                    <div class="admin-card-heading">
+                      <div>
+                        <h2>Popular pages</h2>
+                        <p>Anonymous page views recorded on the public website</p>
+                      </div>
+                    </div>
+                    <div data-analytics-list class="admin-top-pages">
+                      <p class="admin-empty">Loading analytics…</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div class="admin-card">
+                    <div class="admin-list-toolbar">
+                      <div>
+                        <h2 data-list-heading></h2>
+                        <p data-list-caption></p>
+                      </div>
+                      <input type="search" placeholder="Search records…" aria-label="Search records" data-search />
+                    </div>
+                    <div class="admin-record-list" data-record-list>
+                      <p class="admin-empty">Loading records…</p>
+                    </div>
+                  </div>
+                )}
+              </section>
+            ))}
+
+            <section class="admin-panel" data-panel="portal" hidden>
+              <div class="admin-page-heading">
+                <div>
+                  <span class="admin-eyebrow">CLIENT EXPERIENCE</span>
+                  <h1>Client portal</h1>
+                  <p>Publish project progress, milestones, previews, files and feedback.</p>
+                </div>
+              </div>
+              <div class="admin-card">
+                <div class="admin-form-stack">
+                  <label>
+                    Project
+                    <select data-portal-project></select>
+                  </label>
+                  <form class="admin-portal-form" data-preview-form>
+                    <label>
+                      Preview URL
+                      <input name="preview_url" type="url" placeholder="https://preview.example.com" />
+                      <small class="admin-field-hint">
+                        The preview host controls whether this link is accessible to others.
+                      </small>
+                    </label>
+                    <button class="admin-button admin-button-primary" type="submit">
+                      Save preview link
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <div class="admin-overview-grid admin-portal-grid">
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Post a progress update</h2>
+                      <p>Clients see updates immediately in their workspace.</p>
+                    </div>
+                  </div>
+                  <form class="admin-form-stack" data-update-form>
+                    <label>
+                      Title
+                      <input name="title" minlength="2" maxlength="140" required />
+                    </label>
+                    <label>
+                      Update<textarea name="body" rows="4" minlength="2" maxlength="4000" required></textarea>
+                    </label>
+                    <button class="admin-button admin-button-primary" type="submit">
+                      Publish update
+                    </button>
+                  </form>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Add a milestone</h2>
+                      <p>Set the next step and request client approval when ready.</p>
+                    </div>
+                  </div>
+                  <form class="admin-form-stack" data-milestone-form>
+                    <label>
+                      Milestone
+                      <input name="title" minlength="2" maxlength="140" required />
+                    </label>
+                    <label>
+                      Description<textarea name="description" rows="3" maxlength="1000"></textarea>
+                    </label>
+                    <label>
+                      Target date
+                      <input name="due_date" type="date" />
+                    </label>
+                    <button class="admin-button admin-button-primary" type="submit">
+                      Add milestone
+                    </button>
+                  </form>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Share a file</h2>
+                      <p>Private files are available only to you and this project’s client. Maximum 10 MB.</p>
+                    </div>
+                  </div>
+                  <form class="admin-form-stack" data-file-form>
+                    <label>
+                      Choose a file
+                      <input name="file" type="file" required />
+                    </label>
+                    <button class="admin-button admin-button-primary" type="submit">
+                      Upload file
+                    </button>
+                  </form>
+                </article>
+                <article class="admin-card">
+                  <div class="admin-card-heading">
+                    <div>
+                      <h2>Milestones & client feedback</h2>
+                      <p>Review client comments, approvals and requested changes.</p>
+                    </div>
+                  </div>
+                  <div class="admin-portal-feed" data-portal-feed>
+                    <p class="admin-empty">Choose a project to load activity.</p>
+                  </div>
+                </article>
+              </div>
+              <p class="admin-form-message" role="status" aria-live="polite" data-portal-admin-status></p>
+            </section>
+
+            <section class="admin-panel" data-panel="access" hidden>
+              <div class="admin-page-heading">
+                <div>
+                  <span class="admin-eyebrow">ACCOUNT APPROVAL</span>
+                  <h1>Access requests</h1>
+                  <p>New accounts stay private until you approve and link them to a client record.</p>
+                </div>
+              </div>
+              <div class="admin-card">
+                <div class="admin-card-heading">
+                  <div>
+                    <h2>Pending accounts</h2>
+                    <p data-access-count>Loading requests…</p>
+                  </div>
+                </div>
+                <div class="admin-record-list" data-access-list></div>
+              </div>
+              <p class="admin-form-message" role="status" aria-live="polite" data-access-admin-status></p>
+            </section>
+          </section>
+
+          <dialog class="admin-dialog" data-record-dialog>
+            <form class="admin-dialog-card" data-record-form>
+              <div class="admin-dialog-heading">
+                <div>
+                  <span class="admin-eyebrow">WORKSPACE RECORD</span>
+                  <h2 data-dialog-title>Add record</h2>
+                </div>
+                <button type="button" class="admin-icon-button" aria-label="Close dialog" data-dialog-close>
+                  ×
+                </button>
+              </div>
+              <div class="admin-dialog-fields" data-dialog-fields></div>
+              <p class="admin-form-message" role="status" aria-live="polite" data-dialog-status></p>
+              <div class="admin-dialog-actions">
+                <button type="button" class="admin-button admin-button-quiet" data-dialog-cancel>
+                  Cancel
+                </button>
+                <button type="submit" class="admin-button admin-button-primary">
+                  Save record
+                </button>
+              </div>
+            </form>
+          </dialog>
+          <div class="admin-toast" role="status" aria-live="polite" data-toast></div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      import '../../scripts/theme';
+      import '../../scripts/admin';
+      import '../../scripts/admin-portal';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,73 @@
+---
+import Icon from './Icon.astro';
+import { contact } from '../data/site';
+---
+
+<section class="mx-auto grid max-w-(--container-page) gap-12 px-5 pt-10 pb-16 md:px-10 lg:pt-16 xl:grid-cols-[minmax(0,1fr)_35rem] xl:items-center xl:gap-16 xl:px-20 xl:pb-24">
+  <div class="flex flex-col items-center text-center xl:items-start xl:text-left" data-reveal>
+    <p class="mb-5 flex items-center gap-3 text-sm font-semibold tracking-[0.12em] text-primary-text uppercase">
+      <span class="size-2 rounded-full bg-primary"></span>
+      Web developer · Nairobi, Kenya
+    </p>
+    <h1 class="display mb-0 max-w-[48rem] text-[clamp(2.75rem,0.25rem+5.1vw,5rem)] leading-[1.03]">
+      I help businesses get more customers <span class="text-primary-text">online.</span>
+    </h1>
+    <p class="mt-6 mb-0 max-w-[35rem] text-lg leading-[1.8] text-subtle">
+      I build websites and apps that bring in real business. From idea to launch: websites, apps and online stores that
+      sell.
+    </p>
+    <div class="mt-9 flex flex-wrap items-center justify-center gap-4 xl:justify-start">
+      <a
+        href={contact.whatsapp}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-primary w-[17rem] justify-between px-6 text-ink"
+      >
+        Book ASAP on WhatsApp <Icon name="arrow-right" size={22} />
+      </a>
+      <a href="#work" class="link-underline text-default">
+        See selected work
+      </a>
+    </div>
+    <p class="mt-6 mb-0 text-sm text-subtle">For SMEs, startups and teams in Kenya and beyond.</p>
+  </div>
+
+  <div class="relative mx-auto w-full max-w-[35rem]" data-reveal>
+    <div class="absolute -top-5 -right-3 size-28 rounded-full bg-primary/20 blur-2xl sm:-top-8 sm:-right-8 sm:size-44"></div>
+    <div class="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#11151c] p-5 shadow-float sm:p-8">
+      <div class="flex items-center gap-2 border-b border-white/10 pb-5">
+        <span class="size-2.5 rounded-full bg-[#8994a3]"></span>
+        <span class="size-2.5 rounded-full bg-[#c4ccd5]"></span>
+        <span class="size-2.5 rounded-full bg-primary"></span>
+        <span class="ms-3 truncate rounded-full bg-white/5 px-4 py-1.5 text-xs text-white/55">yourbusiness.co.ke</span>
+      </div>
+      <div class="grid gap-5 pt-8 sm:grid-cols-[1.2fr_0.8fr] sm:items-end">
+        <div>
+          <p class="mb-3 text-xs font-semibold tracking-[0.15em] text-primary uppercase">Your business, online</p>
+          <p class="display mb-4 text-3xl leading-tight text-white sm:text-4xl">Make it easy to find you.</p>
+          <span class="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-ink">
+            Get in touch <Icon name="arrow-right" size={16} />
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-white/5 p-4">
+            <p class="mb-2 text-xs text-white/55">PAYMENTS</p>
+            <p class="mb-0 font-semibold text-white">M-Pesa ready</p>
+          </div>
+          <div class="rounded-2xl bg-white/5 p-4">
+            <p class="mb-2 text-xs text-white/55">INSIGHTS</p>
+            <p class="mb-0 font-semibold text-white">Track growth</p>
+          </div>
+        </div>
+      </div>
+      <div class="mt-7 flex flex-wrap gap-2 border-t border-white/10 pt-5 text-xs font-medium text-white/60">
+        <span class="rounded-full bg-white/5 px-3 py-1.5">Mobile-first</span>
+        <span class="rounded-full bg-white/5 px-3 py-1.5">Payments</span>
+        <span class="rounded-full bg-white/5 px-3 py-1.5">Analytics</span>
+      </div>
+    </div>
+    <div class="absolute -bottom-5 left-5 rounded-2xl border border-white/10 bg-[#1a2029] px-4 py-3 shadow-float sm:left-10">
+      <p class="mb-0 text-sm font-medium text-white">Designed around your business</p>
+    </div>
+  </div>
+</section>

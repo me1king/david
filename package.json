@@ -1,0 +1,38 @@
+{
+  "name": "david-maganga-site",
+  "version": "1.0.0",
+  "description": "David Maganga's web development portfolio and Supabase-backed client dashboard.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "keywords": [
+    "landing page",
+    "agency",
+    "marketing",
+    "astro",
+    "hummingbird",
+    "tailwind",
+    "tailwindcss"
+  ],
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "zip": "astro build && node build/zip.js",
+    "format": "prettier --write \"**/*.{astro,css,js,mjs,ts,json,md}\""
+  },
+  "dependencies": {
+    "@hummingbirdui/hummingbird": "^1.4.1",
+    "@supabase/supabase-js": "^2.119.2",
+    "astro": "^7.4.10"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "archiver": "^8.0.0",
+    "prettier": "^3.9.10",
+    "prettier-plugin-astro": "^1.1.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3"
+  }
+}
