@@ -10,6 +10,7 @@ type ProjectMedia = {
   mime_type: string;
   alt_text: string;
   display_order: number;
+  is_card_preview: boolean;
 };
 type AnalyticsEvent = {
   id: number;
@@ -29,7 +30,8 @@ type AnalyticsEnquiry = {
 type Field = {
   key: string;
   label: string;
-  type?: 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select' | 'checkbox' | 'client' | 'project';
+  type?:
+    'text' | 'email' | 'tel' | 'url' | 'number' | 'date' | 'textarea' | 'select' | 'checkbox' | 'client' | 'project';
   required?: boolean;
   options?: Array<{ value: string; label: string }>;
   hint?: string;
@@ -74,6 +76,29 @@ const resourceMeta: Record<
       { key: 'title', label: 'Project name', required: true },
       { key: 'slug', label: 'URL slug', hint: 'Used as a short identifier.' },
       { key: 'summary', label: 'Summary', type: 'textarea' },
+      {
+        key: 'details',
+        label: 'Detailed description',
+        type: 'textarea',
+        hint: 'Explain what the project does, who it helps, and the result.',
+      },
+      {
+        key: 'key_features',
+        label: 'Key features',
+        type: 'textarea',
+        hint: 'Enter one feature per line.',
+      },
+      {
+        key: 'technologies',
+        label: 'Technologies / tools',
+        hint: 'Separate items with commas, e.g. Astro, Supabase, React Native.',
+      },
+      {
+        key: 'project_url',
+        label: 'Project link',
+        type: 'url',
+        hint: 'Optional; must start with https:// or http://.',
+      },
       {
         key: 'category',
         label: 'Category',
@@ -501,7 +526,7 @@ async function loadProjectMedia(projectId: string) {
   list.replaceChildren(emptyMessage('Loading project media…'));
   const { data, error } = await supabase
     .from('website_project_media')
-    .select('id, project_id, storage_path, media_type, mime_type, alt_text, display_order')
+    .select('id, project_id, storage_path, media_type, mime_type, alt_text, display_order, is_card_preview')
     .eq('project_id', projectId)
     .order('display_order')
     .order('created_at');
@@ -539,6 +564,20 @@ async function loadProjectMedia(projectId: string) {
     open.rel = 'noopener noreferrer';
     open.setAttribute('aria-label', `Open ${media.alt_text} in a new tab`);
     open.href = supabase.storage.from(projectMediaBucket).getPublicUrl(media.storage_path).data.publicUrl;
+    if (media.is_card_preview) {
+      const selected = document.createElement('span');
+      selected.className = 'admin-status';
+      selected.textContent = 'Card preview';
+      actions.append(selected);
+    } else {
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'admin-icon-button';
+      preview.textContent = 'Use on card';
+      preview.setAttribute('aria-label', `Use ${media.alt_text} as the project card preview`);
+      preview.dataset.projectMediaPreview = media.id;
+      actions.append(preview);
+    }
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'admin-icon-button';
@@ -549,6 +588,20 @@ async function loadProjectMedia(projectId: string) {
     row.append(main, actions);
     list.append(row);
   }
+}
+
+async function setProjectCardPreview(id: string) {
+  if (!supabase || !currentMediaProjectId) return;
+  const { error } = await supabase.rpc('set_website_project_card_preview', {
+    p_project_id: currentMediaProjectId,
+    p_media_id: id,
+  });
+  if (error) {
+    setProjectMediaStatus(`Could not set the card preview: ${error.message}`);
+    return;
+  }
+  setProjectMediaStatus('Project card preview updated.');
+  await loadProjectMedia(currentMediaProjectId);
 }
 
 async function openProjectMedia(projectId: string) {
@@ -591,6 +644,7 @@ async function uploadProjectMedia(event: SubmitEvent) {
   submit.disabled = true;
   const uploadedPaths: string[] = [];
   const mediaRows: Omit<ProjectMedia, 'id'>[] = [];
+  const hasCardPreview = currentProjectMedia.some((media) => media.is_card_preview);
   for (const [index, file] of files.entries()) {
     setProjectMediaStatus(`Uploading ${index + 1} of ${files.length}…`);
     const path = projectMediaPath(currentMediaProjectId, file);
@@ -616,6 +670,7 @@ async function uploadProjectMedia(event: SubmitEvent) {
       mime_type: file.type,
       alt_text: `${String(project.title)} — ${file.name}`.slice(0, 300),
       display_order: currentProjectMedia.length + index,
+      is_card_preview: !hasCardPreview && index === 0,
     });
   }
 
@@ -1024,6 +1079,18 @@ async function saveRecord(event: SubmitEvent) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
   }
+  if (resource === 'projects' && typeof payload.project_url === 'string' && payload.project_url) {
+    try {
+      const projectUrl = new URL(payload.project_url);
+      if (projectUrl.protocol !== 'http:' && projectUrl.protocol !== 'https:') {
+        status.textContent = 'Project links must start with http:// or https://.';
+        return;
+      }
+    } catch {
+      status.textContent = 'Enter a valid project link.';
+      return;
+    }
+  }
   if (resource === 'enquiries' && !recordId) payload.status = 'new';
   if (!supabase) {
     status.textContent = 'Supabase is not configured.';
@@ -1170,12 +1237,15 @@ document.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
   const projectMedia = target.closest<HTMLButtonElement>('[data-project-media-id]');
+  const projectMediaPreview = target.closest<HTMLButtonElement>('[data-project-media-preview]');
   const deleteProjectMediaButton = target.closest<HTMLButtonElement>('[data-project-media-delete]');
   const edit = target.closest<HTMLButtonElement>('[data-edit-id]');
   const remove = target.closest<HTMLButtonElement>('[data-delete-id]');
   const resource = currentView as Resource;
   if (projectMedia?.dataset.projectMediaId) {
     void openProjectMedia(projectMedia.dataset.projectMediaId);
+  } else if (projectMediaPreview?.dataset.projectMediaPreview) {
+    void setProjectCardPreview(projectMediaPreview.dataset.projectMediaPreview);
   } else if (deleteProjectMediaButton?.dataset.projectMediaDelete) {
     void deleteProjectMedia(deleteProjectMediaButton.dataset.projectMediaDelete);
   } else if (edit && resource in resourceMeta) {
