@@ -7,7 +7,7 @@ Never put a Supabase `service_role` key in a `PUBLIC_` variable or in browser co
 ## 1. Create the project and apply the schema
 
 1. Create a Supabase project.
-2. Open **SQL Editor** and run the migration files in filename order: `202612010001_initial_dashboard.sql`, `202612020001_service_price_ranges.sql`, `202612030001_client_portal.sql`, `202612040001_project_media.sql`, `202612050001_analytics_events.sql`, and `202612060001_enquiry_attribution.sql`.
+2. Open **SQL Editor** and run the migration files in filename order: `202612010001_initial_dashboard.sql`, `202612020001_service_price_ranges.sql`, `202612030001_client_portal.sql`, `202612040001_project_media.sql`, `202612050001_analytics_events.sql`, `202612060001_enquiry_attribution.sql`, and `202612070001_enquiry_email_sequence.sql`.
 3. In **Project Settings → API**, copy the Project URL and publishable key (or legacy anon key).
 4. Copy `.env.example` to `.env` and set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`.
 
@@ -33,7 +33,7 @@ Confirm the query inserts or updates one row. If it returns no rows, verify the 
 
 ## Client portal setup
 
-The `202612030001_client_portal.sql` migration creates the portal tables, private file bucket, access policies, and realtime configuration. `202612040001_project_media.sql` enables media attached to progress updates and raises the private bucket's per-file limit to 50 MB. `202612050001_analytics_events.sql` enables anonymous WhatsApp click events for the analytics dashboard. `202612060001_enquiry_attribution.sql` adds the landing-page and offer fields used to connect enquiries with service-specific pages. The site stores analytics events in `website_analytics_events`, separate from any existing `public.analytics_events` table.
+The `202612030001_client_portal.sql` migration creates the portal tables, private file bucket, access policies, and realtime configuration. `202612040001_project_media.sql` enables media attached to progress updates and raises the private bucket's per-file limit to 50 MB. `202612050001_analytics_events.sql` enables anonymous WhatsApp click events for the analytics dashboard. `202612060001_enquiry_attribution.sql` adds the landing-page and offer fields used to connect enquiries with service-specific pages. `202612070001_enquiry_email_sequence.sql` adds optional marketing consent, a private email queue, and unsubscribe support. The site stores analytics events in `website_analytics_events`, separate from any existing `public.analytics_events` table.
 
 The `/portal/` page supports account requests and sign-in. Enable email sign-ups in **Authentication → Settings** if clients should request accounts themselves, and add your site's `/portal/` URL to **Authentication → URL Configuration → Redirect URLs** so email confirmation returns clients to their workspace. New accounts remain pending and cannot see project information until an admin approves them from **Admin → Access requests** and links them to a client record. To invite a client yourself, create or invite their user in **Authentication → Users**, then approve and link their pending account in the admin panel.
 
@@ -41,9 +41,60 @@ In **Admin → Client portal**, choose a project to publish progress updates wit
 
 After approving an account, assign each project to that same client in **Admin → Projects**; only assigned projects appear in the client's workspace.
 
+## Automatic enquiry emails
+
+The required enquiry checkbox only allows a reply about that enquiry. A separate, optional, unchecked checkbox asks permission for project tips and service updates. Every email-address enquiry gets a confirmation email; promotional content and the day-7/day-14 follow-ups are sent only when the optional marketing checkbox was selected. Each marketing email includes an unsubscribe link, and unsubscribing cancels any queued follow-ups. The queue is processed once per minute.
+
+To enable delivery:
+
+1. Verify a sender domain in Resend and create a Resend API key.
+2. Install and link the Supabase CLI to this project, then deploy both Edge Functions from the repository root:
+
+   ```sh
+   supabase functions deploy enquiry-email-worker --no-verify-jwt
+   supabase functions deploy enquiry-email-unsubscribe --no-verify-jwt
+   ```
+
+3. In **Supabase → Edge Functions → Secrets**, set `RESEND_API_KEY`, `EMAIL_FROM` (a sender address on the verified domain), `EMAIL_REPLY_TO` (an inbox you monitor), `SITE_URL` (the public site URL), and a strong random `EMAIL_WORKER_SECRET`. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions automatically. Never add those server secrets to browser variables or source control.
+4. In **Database → Vault**, create two secrets:
+   - `enquiry-email-worker-url`: `https://YOUR_PROJECT_REF.supabase.co/functions/v1/enquiry-email-worker`
+   - `enquiry-email-worker-secret`: the same value as `EMAIL_WORKER_SECRET`
+5. Run this once in the SQL Editor to schedule the worker:
+
+   ```sql
+   select cron.unschedule(jobid)
+   from cron.job
+   where jobname = 'enquiry-email-worker';
+
+   select cron.schedule(
+     'enquiry-email-worker',
+     '* * * * *',
+     $$
+       select net.http_post(
+         url := (
+           select decrypted_secret
+           from vault.decrypted_secrets
+           where name = 'enquiry-email-worker-url'
+         ),
+         headers := jsonb_build_object(
+           'Content-Type', 'application/json',
+           'x-worker-secret', (
+             select decrypted_secret
+             from vault.decrypted_secrets
+             where name = 'enquiry-email-worker-secret'
+           )
+         ),
+         body := '{}'::jsonb
+       );
+     $$
+   );
+   ```
+
+Replace `YOUR_PROJECT_REF` with the project reference from the Supabase project URL. The welcome email confirms the enquiry and reflects the service page they came from. For opted-in leads, it also introduces related services; follow-ups on days 7 and 14 provide a service-specific tip and then link to other offers.
+
 ## What is stored
 
-- Website enquiries: name, optional business name, email and/or phone, requested service, optional budget, message, consent timestamp, enquiry status, and the service landing page and path associated with the submission.
+- Website enquiries: name, optional business name, email and/or phone, requested service, optional budget, message, contact consent, optional marketing consent and unsubscribe time, enquiry status, and the service landing page and path associated with the submission.
 - Clients, projects, service descriptions, editable KES fee ranges and billing periods.
 - Payment tracking records in KES, including amount, status, due date and reference.
 - Anonymous page views, page paths, referrer origins, and WhatsApp link-click counts. The dashboard also compares successfully saved enquiries with page views and groups enquiries by the service landing page or selected offer; these are directional measures, not unique-visitor conversion rates. Tracking respects Do Not Track, excludes the admin and client portal, and does not create visitor IDs or cookies or save IP addresses, full referrer URLs, or query strings.

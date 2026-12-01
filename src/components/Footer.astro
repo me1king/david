@@ -1,7 +1,8 @@
 ---
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
-import { contact, footer, site } from '../data/site';
+import { contact, footer, services, site } from '../data/site';
+import { url } from '../utils/url';
 ---
 
 <footer class="mx-auto max-w-(--container-page) px-5 pt-16 pb-8 md:px-10 lg:pt-20 xl:px-20">
@@ -27,6 +28,21 @@ import { contact, footer, site } from '../data/site';
       </div>
     </div>
   </div>
+  <nav class="border-b border-subtle py-8" aria-label="Our services">
+    <h2 class="mb-4 text-sm font-semibold tracking-[0.12em] text-default uppercase">Explore our services</h2>
+    <ul class="m-0 flex flex-wrap gap-x-6 gap-y-3 p-0 text-sm text-subtle">
+      {services.map((service) => (
+        <li class="list-none">
+          <a
+            href={url(`/services/${service.slug}/`)}
+            class="text-subtle no-underline hover:text-default hover:underline"
+          >
+            {service.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
   <div class="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm text-subtle">
     <p class="mb-0">
       &copy; {new Date().getFullYear()} {site.name}. All rights reserved.

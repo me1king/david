@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { url } from '../utils/url';
 
 const form = document.querySelector<HTMLFormElement>('[data-enquiry-form]');
 if (form) {
@@ -61,6 +62,7 @@ if (form) {
           String(values.get('source_service') ?? '')
             .trim()
             .slice(0, 120) || null,
+        marketing_consent_at: email && values.get('marketing_opt_in') === 'on' ? new Date().toISOString() : null,
         budget: String(values.get('budget') ?? '').trim() || null,
         message: String(values.get('message') ?? '').trim(),
       });
@@ -73,7 +75,9 @@ if (form) {
       return;
     }
 
-    form.reset();
-    status.textContent = 'Thanks—your enquiry is saved. I’ll be in touch.';
+    const offer = String(values.get('source_service') || values.get('service') || '').trim();
+    const thankYouUrl = new URL(url('/thank-you/'), window.location.origin);
+    if (offer) thankYouUrl.searchParams.set('service', offer);
+    window.location.assign(`${thankYouUrl.pathname}${thankYouUrl.search}`);
   });
 }

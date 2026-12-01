@@ -126,6 +126,11 @@ const { servicePreset = '' } = Astro.props;
         <input name="consent" type="checkbox" required class="mt-0.5 accent-primary" />I agree that David may use these
         details to respond to my project enquiry.
       </label>
+      <label class="flex items-start gap-3 text-xs leading-relaxed text-subtle sm:col-span-2">
+        <input name="marketing_opt_in" type="checkbox" class="mt-0.5 accent-primary" />
+        Email me occasional project tips and relevant service updates. This is optional, separate from my enquiry, and I
+        can unsubscribe at any time.
+      </label>
       <div class="hidden" aria-hidden="true">
         <label>
           Leave this field empty

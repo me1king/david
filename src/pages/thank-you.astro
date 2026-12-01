@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { services } from '../data/site';
+import { url } from '../utils/url';
+---
+
+<Layout
+  title="Thank you for your enquiry | David Maganga"
+  description="Your project enquiry has been received. Explore other websites and digital services from David Maganga."
+>
+  <section class="mx-auto max-w-(--container-page) px-5 py-16 md:px-10 md:py-24 xl:px-20">
+    <div class="mx-auto max-w-[52rem]">
+      <p class="mb-3 text-sm font-semibold tracking-[0.12em] text-primary-text uppercase">Enquiry received</p>
+      <h1 class="display mb-0 text-[clamp(2.75rem,1.4rem+4.4vw,5rem)] font-medium">Thanks for getting in touch.</h1>
+      <p class="mt-5 mb-0 max-w-[40rem] text-lg leading-[1.8] text-subtle" data-thank-you-context aria-live="polite">
+        Your enquiry has been saved. While you’re here, explore the other services that could help your business grow.
+      </p>
+      <h2 class="heading mt-12 mb-0 text-2xl">Explore our services</h2>
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {services.map((service) => (
+          <a
+            href={url(`/services/${service.slug}/`)}
+            data-thank-you-service={service.title}
+            class="theme-surface rounded-2xl border p-5 text-default no-underline transition hover:-translate-y-0.5 hover:border-primary"
+          >
+            <span class="block font-semibold">{service.title}</span>
+            <span class="mt-2 block text-sm leading-[1.6] text-subtle">{service.excerpt}</span>
+            <span class="mt-4 block text-sm font-semibold">Explore service →</span>
+          </a>
+        ))}
+      </div>
+      <a href={url('/')} class="btn btn-outline-neutral mt-8 px-6">
+        Back to home
+      </a>
+    </div>
+  </section>
+  <script>
+    import '../scripts/thank-you';
+  </script>
+</Layout>

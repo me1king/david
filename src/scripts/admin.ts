@@ -385,6 +385,11 @@ function renderRecords(resource: Resource) {
           : record.source_path
             ? `Page ${record.source_path}`
             : 'Source not captured',
+        record.marketing_unsubscribed_at
+          ? 'Email tips: unsubscribed'
+          : record.marketing_consent_at
+            ? 'Email tips: opted in'
+            : 'Email tips: not opted in',
         formatDate(record.created_at),
       );
     } else if (resource === 'projects') {
