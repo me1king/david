@@ -45,7 +45,7 @@ function humanize(value: string) {
 async function showAccount(userId: string, email: string) {
   if (!supabase) return;
   const { data: profile, error } = await supabase
-    .from('profiles')
+    .from('website_profiles')
     .select('role, client_id, full_name')
     .eq('id', userId)
     .maybeSingle();

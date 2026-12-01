@@ -31,7 +31,7 @@ function getReferrerOrigin() {
 async function insertEvent(eventType: TrackedEvent, eventLabel: string | null = null) {
   if (!shouldTrack()) return;
   const { error } = await getSupabaseClient()
-    .from('analytics_events')
+    .from('website_analytics_events')
     .insert({
       event_type: eventType,
       event_label: eventLabel,

@@ -462,7 +462,7 @@ async function renderAnalytics() {
   let offset = 0;
   while (true) {
     const { data, error } = await supabase
-      .from('analytics_events')
+      .from('website_analytics_events')
       .select('id, event_type, event_label, page_path, referrer_origin, created_at')
       .gte('created_at', periodStart.toISOString())
       .order('id', { ascending: true })
@@ -824,7 +824,11 @@ async function updateEnquiryStatus(id: string, value: string) {
 
 async function showDashboard(userId: string) {
   if (!supabase) return;
-  const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+  const { data: profile, error } = await supabase
+    .from('website_profiles')
+    .select('role')
+    .eq('id', userId)
+    .maybeSingle();
   if (error) {
     showError(`Could not verify admin access: ${error.message}`);
     await supabase.auth.signOut();

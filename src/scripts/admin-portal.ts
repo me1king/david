@@ -89,7 +89,11 @@ async function verifyAdmin() {
   }
   const user = sessionData.session?.user;
   if (!user) return false;
-  const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  const { data: profile, error } = await supabase
+    .from('website_profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
   if (error) {
     setPortalStatus(`Could not verify admin access: ${error.message}`);
     return false;
@@ -301,7 +305,11 @@ async function loadAccessRequests() {
   const badge = document.querySelector<HTMLElement>('[data-pending-access-count]');
   if (!list || !count) return;
   const [profilesResult, clientsResult] = await Promise.all([
-    supabase.from('profiles').select('id, email, full_name, requested_at').eq('role', 'pending').order('requested_at'),
+    supabase
+      .from('website_profiles')
+      .select('id, email, full_name, requested_at')
+      .eq('role', 'pending')
+      .order('requested_at'),
     supabase.from('clients').select('id, name, email').order('name'),
   ]);
   const error = profilesResult.error ?? clientsResult.error;
@@ -357,7 +365,7 @@ async function loadAccessRequests() {
 async function approveAccount(profileId: string, clientId: string) {
   if (!supabase) return;
   const { error } = await supabase
-    .from('profiles')
+    .from('website_profiles')
     .update({ role: 'client', client_id: clientId })
     .eq('id', profileId)
     .eq('role', 'pending');

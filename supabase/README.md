@@ -13,23 +13,27 @@ Never put a Supabase `service_role` key in a `PUBLIC_` variable or in browser co
 
 Restart the Astro dev server after changing `.env`.
 
+The website's auth and analytics tables are named `website_profiles` and `website_analytics_events` to avoid colliding with existing tables. If an earlier attempt failed, use the updated migration files and rerun the full sequence in order; they are safe to rerun. These migrations do not alter or remove existing `public.profiles` or `public.analytics_events` tables. If an older attempt changed row-level security or policies on those tables, inspect those separately before making changes.
+
 ## 2. Create the first admin
 
-1. In **Authentication → Users**, create an account for the site owner.
-2. Copy that user's UUID.
-3. Run this in the SQL Editor, replacing the UUID with the account you created:
+1. In **Authentication → Users**, create an account for the site owner or send them a password reset if they already exist.
+2. Run this in the SQL Editor, replacing the email with the Auth account you created:
 
 ```sql
-insert into public.profiles (id, role)
-values ('00000000-0000-0000-0000-000000000000', 'admin')
-on conflict (id) do update set role = 'admin';
+insert into public.website_profiles (id, role, email)
+select id, 'admin', email
+from auth.users
+where lower(email) = lower('site-owner@example.com')
+on conflict (id) do update
+set role = 'admin', email = excluded.email;
 ```
 
-Only users with an `admin` row can read or change private records. Do not create admin users through a public sign-up form.
+Confirm the query inserts or updates one row. If it returns no rows, verify the email in **Authentication → Users**. Only users with an `admin` row in `website_profiles` can read or change private records. The website uses this separate table so it does not overwrite an existing `public.profiles` table or its data. Do not create admin users through a public sign-up form.
 
 ## Client portal setup
 
-The `202612030001_client_portal.sql` migration creates the portal tables, private file bucket, access policies, and realtime configuration. `202612040001_project_media.sql` enables media attached to progress updates and raises the private bucket's per-file limit to 50 MB. `202612050001_analytics_events.sql` enables anonymous WhatsApp click events for the analytics dashboard.
+The `202612030001_client_portal.sql` migration creates the portal tables, private file bucket, access policies, and realtime configuration. `202612040001_project_media.sql` enables media attached to progress updates and raises the private bucket's per-file limit to 50 MB. `202612050001_analytics_events.sql` enables anonymous WhatsApp click events for the analytics dashboard. The site stores these events in `website_analytics_events`, separate from any existing `public.analytics_events` table.
 
 The `/portal/` page supports account requests and sign-in. Enable email sign-ups in **Authentication → Settings** if clients should request accounts themselves, and add your site's `/portal/` URL to **Authentication → URL Configuration → Redirect URLs** so email confirmation returns clients to their workspace. New accounts remain pending and cannot see project information until an admin approves them from **Admin → Access requests** and links them to a client record. To invite a client yourself, create or invite their user in **Authentication → Users**, then approve and link their pending account in the admin panel.
 

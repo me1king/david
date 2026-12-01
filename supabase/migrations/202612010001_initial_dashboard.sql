@@ -1,4 +1,4 @@
-create table if not exists public.profiles (
+create table if not exists public.website_profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   role text not null default 'admin' check (role in ('admin'))
 );
@@ -12,7 +12,7 @@ set search_path = public
 as $$
   select exists (
     select 1
-    from public.profiles
+    from public.website_profiles
     where id = (select auth.uid())
       and role = 'admin'
   );
@@ -88,7 +88,7 @@ create table if not exists public.payments (
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.analytics_events (
+create table if not exists public.website_analytics_events (
   id bigint generated always as identity primary key,
   event_type text not null default 'page_view' check (event_type = 'page_view'),
   page_path text not null check (length(page_path) between 1 and 200),
@@ -96,39 +96,46 @@ create table if not exists public.analytics_events (
   created_at timestamptz not null default now()
 );
 
-alter table public.profiles enable row level security;
+alter table public.website_profiles enable row level security;
 alter table public.clients enable row level security;
 alter table public.projects enable row level security;
 alter table public.services enable row level security;
 alter table public.enquiries enable row level security;
 alter table public.payments enable row level security;
-alter table public.analytics_events enable row level security;
+alter table public.website_analytics_events enable row level security;
 
+drop policy if exists "Admins can view their own profile" on public.website_profiles;
 create policy "Admins can view their own profile"
-  on public.profiles for select to authenticated
+  on public.website_profiles for select to authenticated
   using (id = (select auth.uid()));
 
+drop policy if exists "Admins manage clients" on public.clients;
 create policy "Admins manage clients"
   on public.clients for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+drop policy if exists "Public can view published projects" on public.projects;
 create policy "Public can view published projects"
   on public.projects for select to anon, authenticated
   using (public_visible or (select public.is_admin()));
+drop policy if exists "Admins manage projects" on public.projects;
 create policy "Admins manage projects"
   on public.projects for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+drop policy if exists "Public can view active services" on public.services;
 create policy "Public can view active services"
   on public.services for select to anon, authenticated
   using (is_active or (select public.is_admin()));
+drop policy if exists "Admins manage services" on public.services;
 create policy "Admins manage services"
   on public.services for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+drop policy if exists "Public can submit enquiries" on public.enquiries;
 create policy "Public can submit enquiries"
   on public.enquiries for insert to anon, authenticated
   with check (
@@ -139,50 +146,56 @@ create policy "Public can submit enquiries"
     and length(trim(message)) between 10 and 4000
     and (nullif(trim(email), '') is not null or nullif(trim(phone), '') is not null)
   );
+drop policy if exists "Admins read enquiries" on public.enquiries;
 create policy "Admins read enquiries"
   on public.enquiries for select to authenticated
   using ((select public.is_admin()));
+drop policy if exists "Admins update enquiries" on public.enquiries;
 create policy "Admins update enquiries"
   on public.enquiries for update to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Admins delete enquiries" on public.enquiries;
 create policy "Admins delete enquiries"
   on public.enquiries for delete to authenticated
   using ((select public.is_admin()));
 
+drop policy if exists "Admins manage payments" on public.payments;
 create policy "Admins manage payments"
   on public.payments for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+drop policy if exists "Public can add anonymous page views" on public.website_analytics_events;
 create policy "Public can add anonymous page views"
-  on public.analytics_events for insert to anon, authenticated
+  on public.website_analytics_events for insert to anon, authenticated
   with check (
     event_type = 'page_view'
     and length(page_path) between 1 and 200
     and created_at between now() - interval '5 minutes' and now() + interval '5 minutes'
   );
+drop policy if exists "Admins read analytics" on public.website_analytics_events;
 create policy "Admins read analytics"
-  on public.analytics_events for select to authenticated
+  on public.website_analytics_events for select to authenticated
   using ((select public.is_admin()));
 
 create index if not exists enquiries_created_at_idx on public.enquiries (created_at desc);
 create index if not exists projects_display_order_idx on public.projects (display_order, created_at desc);
 create index if not exists services_display_order_idx on public.services (display_order, created_at desc);
-create index if not exists analytics_events_created_at_idx on public.analytics_events (created_at desc);
+create index if not exists website_analytics_events_created_at_idx on public.website_analytics_events (created_at desc);
 create index if not exists payments_status_idx on public.payments (status);
 
-revoke all on public.profiles, public.clients, public.projects, public.services, public.enquiries, public.payments, public.analytics_events
+revoke all on public.website_profiles, public.clients, public.projects, public.services, public.enquiries, public.payments, public.website_analytics_events
   from anon, authenticated;
 
-grant select on public.profiles to authenticated;
+grant select on public.website_profiles to authenticated;
 grant select, insert, update, delete on public.clients to authenticated;
 grant select, insert, update, delete on public.projects, public.services to authenticated;
 grant select, insert, update, delete on public.enquiries to authenticated;
 grant insert on public.enquiries to anon;
 grant select, insert, update, delete on public.payments to authenticated;
-grant select, insert on public.analytics_events to authenticated;
-grant insert on public.analytics_events to anon;
+grant select, insert on public.website_analytics_events to authenticated;
+grant insert on public.website_analytics_events to anon;
 grant select (title, summary, category, status, display_order, public_visible) on public.projects to anon;
 grant select (title, description, min_price_kes, max_price_kes, billing_period, display_order, is_active)
   on public.services to anon;

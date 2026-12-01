@@ -1,13 +1,13 @@
-alter table public.profiles
+alter table public.website_profiles
   add column if not exists client_id uuid references public.clients (id) on delete set null,
   add column if not exists email text,
   add column if not exists full_name text,
   add column if not exists requested_at timestamptz not null default now();
 
-alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles
-  add constraint profiles_role_check check (role in ('admin', 'pending', 'client'));
-alter table public.profiles alter column role set default 'pending';
+alter table public.website_profiles drop constraint if exists website_profiles_role_check;
+alter table public.website_profiles
+  add constraint website_profiles_role_check check (role in ('admin', 'pending', 'client'));
+alter table public.website_profiles alter column role set default 'pending';
 
 alter table public.projects
   add column if not exists preview_url text;
@@ -34,7 +34,7 @@ security definer
 set search_path = public
 as $$
   select client_id
-  from public.profiles
+  from public.website_profiles
   where id = (select auth.uid())
     and role = 'client';
 $$;
@@ -50,7 +50,7 @@ as $$
     or exists (
       select 1
       from public.projects p
-      join public.profiles profile on profile.client_id = p.client_id
+      join public.website_profiles profile on profile.client_id = p.client_id
       where p.id = target_project_id
         and profile.id = (select auth.uid())
         and profile.role = 'client'
@@ -64,7 +64,7 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, role, email, full_name)
+  insert into public.website_profiles (id, role, email, full_name)
   values (
     new.id,
     'pending',
@@ -152,42 +152,52 @@ alter table public.project_comments enable row level security;
 alter table public.milestone_approvals enable row level security;
 alter table public.project_files enable row level security;
 
-drop policy if exists "Admins can view their own profile" on public.profiles;
+drop policy if exists "Admins can view their own profile" on public.website_profiles;
+drop policy if exists "Users can view their own profile" on public.website_profiles;
 create policy "Users can view their own profile"
-  on public.profiles for select to authenticated
+  on public.website_profiles for select to authenticated
   using (id = (select auth.uid()));
+drop policy if exists "Admins can manage profiles" on public.website_profiles;
 create policy "Admins can manage profiles"
-  on public.profiles for all to authenticated
+  on public.website_profiles for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+drop policy if exists "Clients can view assigned projects" on public.projects;
 create policy "Clients can view assigned projects"
   on public.projects for select to authenticated
   using (client_id = (select public.current_client_id()));
 
+drop policy if exists "Admins manage project updates" on public.project_updates;
 create policy "Admins manage project updates"
   on public.project_updates for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Clients view their project updates" on public.project_updates;
 create policy "Clients view their project updates"
   on public.project_updates for select to authenticated
   using ((select public.can_access_project(project_id)));
 
+drop policy if exists "Admins manage project milestones" on public.project_milestones;
 create policy "Admins manage project milestones"
   on public.project_milestones for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Clients view their project milestones" on public.project_milestones;
 create policy "Clients view their project milestones"
   on public.project_milestones for select to authenticated
   using ((select public.can_access_project(project_id)));
 
+drop policy if exists "Admins manage project comments" on public.project_comments;
 create policy "Admins manage project comments"
   on public.project_comments for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Clients view their project comments" on public.project_comments;
 create policy "Clients view their project comments"
   on public.project_comments for select to authenticated
   using ((select public.can_access_project(project_id)));
+drop policy if exists "Clients can add project comments" on public.project_comments;
 create policy "Clients can add project comments"
   on public.project_comments for insert to authenticated
   with check (
@@ -195,13 +205,16 @@ create policy "Clients can add project comments"
     and (select public.can_access_project(project_id))
   );
 
+drop policy if exists "Admins manage milestone approvals" on public.milestone_approvals;
 create policy "Admins manage milestone approvals"
   on public.milestone_approvals for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Clients view their milestone approvals" on public.milestone_approvals;
 create policy "Clients view their milestone approvals"
   on public.milestone_approvals for select to authenticated
   using ((select public.can_access_project(project_id)));
+drop policy if exists "Clients can submit milestone approvals" on public.milestone_approvals;
 create policy "Clients can submit milestone approvals"
   on public.milestone_approvals for insert to authenticated
   with check (
@@ -216,21 +229,23 @@ create policy "Clients can submit milestone approvals"
     )
   );
 
+drop policy if exists "Admins manage project files" on public.project_files;
 create policy "Admins manage project files"
   on public.project_files for all to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+drop policy if exists "Clients view their project files" on public.project_files;
 create policy "Clients view their project files"
   on public.project_files for select to authenticated
   using ((select public.can_access_project(project_id)));
 
-grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.website_profiles to authenticated;
 grant select, insert, update, delete on public.project_updates, public.project_milestones,
   public.project_comments, public.milestone_approvals, public.project_files to authenticated;
 grant select (id, title, status, summary, category, client_id, preview_url, created_at)
   on public.projects to authenticated;
 
-create index if not exists profiles_client_id_idx on public.profiles (client_id);
+create index if not exists website_profiles_client_id_idx on public.website_profiles (client_id);
 create index if not exists project_updates_project_created_idx on public.project_updates (project_id, created_at desc);
 create index if not exists project_milestones_project_order_idx on public.project_milestones (project_id, display_order);
 create index if not exists project_comments_project_created_idx on public.project_comments (project_id, created_at);
@@ -242,10 +257,12 @@ insert into storage.buckets (id, name, public, file_size_limit)
 values ('client-project-files', 'client-project-files', false, 10485760)
 on conflict (id) do update set public = false, file_size_limit = 10485760;
 
+drop policy if exists "Admins manage private project storage" on storage.objects;
 create policy "Admins manage private project storage"
   on storage.objects for all to authenticated
   using (bucket_id = 'client-project-files' and (select public.is_admin()))
   with check (bucket_id = 'client-project-files' and (select public.is_admin()));
+drop policy if exists "Clients download files shared with their projects" on storage.objects;
 create policy "Clients download files shared with their projects"
   on storage.objects for select to authenticated
   using (
